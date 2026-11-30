@@ -540,7 +540,7 @@
 .x-btn{border:1px solid var(--border);background:#fff;border-radius:9px;padding:7px 12px;font-weight:600;cursor:pointer;font-size:12.5px;color:var(--ink);font-family:inherit}.x-btn:hover{background:#f6f7f9}
 .x-btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.x-btn.p:hover{background:#1a44bd}.x-btn.g{background:var(--green);border-color:var(--green);color:#fff}.x-btn[disabled]{opacity:.45;cursor:not-allowed}
 .x-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap}
-#qBody td:nth-child(3) .x-pill{white-space:normal;overflow-wrap:anywhere;max-width:300px;border-radius:10px;line-height:1.35}
+.qtbl{table-layout:fixed;width:100%}.qtbl th:nth-child(1){width:22%}.qtbl th:nth-child(2){width:17%}.qtbl th:nth-child(3){width:29%}.qtbl th:nth-child(4){width:13%}.qtbl th:nth-child(5),.qtbl th:nth-child(6){width:7%}.qtbl td:nth-child(5) .x-pill,.qtbl td:nth-child(6) .x-pill{white-space:nowrap}.qtbl th:nth-child(7){width:84px}.qtbl td{overflow-wrap:anywhere;word-break:break-word;min-width:0}.qtbl td .x-pill{white-space:normal;overflow-wrap:anywhere;max-width:100%;border-radius:10px;line-height:1.35}
 .x-pill.green{background:var(--green-soft);color:var(--green)}.x-pill.amber{background:var(--amber-soft);color:var(--amber)}.x-pill.red{background:var(--red-soft);color:var(--red)}.x-pill.blue{background:var(--brand-soft);color:var(--brand)}.x-pill.purple{background:var(--purple-soft);color:var(--purple)}.x-pill.grey{background:#EEF0F3;color:var(--ink-soft)}
 .x-tbl{width:100%;border-collapse:collapse}.x-tbl th{text-align:left;font-size:11px;letter-spacing:.05em;color:var(--ink-faint);text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--border)}
 .x-tbl td{padding:11px 10px;border-bottom:1px solid #F0F2F5;vertical-align:middle}.x-tbl tr.row{cursor:pointer}.x-tbl tr.row:hover td{background:#FAFBFC}.x-tbl .r{text-align:right}
@@ -4151,7 +4151,7 @@ function hubDrawQueue(){
     '<input id="qfmin" type="number" min="0" max="100" placeholder="Min fit" value="' + escH(F.min) + '" oninput="hubQFSet(\'min\',this.value)" style="' + sel + ';width:84px">' +
     '<select id="qfsort" onchange="hubQFSet(\'sort\',this.value)" style="' + sel + '"><option value="fit">Sort: fit, high first</option><option value="esg"' + (F.sort === 'esg' ? ' selected' : '') + '>Sort: ESG, high first</option><option value="name"' + (F.sort === 'name' ? ' selected' : '') + '>Sort: company A to Z</option><option value="follow"' + (F.sort === 'follow' ? ' selected' : '') + '>Sort: follow-ups first</option></select>' +
     '<button class="x-btn" onclick="hubQFReset()">Reset</button><span id="qfCount" style="margin-left:auto;color:var(--ink-faint);font-size:12px"></span></div>' +
-    '<div class="x-panel"><table class="x-tbl"><thead><tr><th>Company</th><th>Contact</th><th>Email</th><th>Type</th><th class="r">Fit</th><th class="r">ESG</th><th></th></tr></thead><tbody id="qBody"></tbody></table></div><div class="qhid" id="qHid"></div>';
+    '<div class="x-panel"><table class="x-tbl qtbl"><thead><tr><th>Company</th><th>Contact</th><th>Email</th><th>Type</th><th class="r">Fit</th><th class="r">ESG</th><th></th></tr></thead><tbody id="qBody"></tbody></table></div><div class="qhid" id="qHid"></div>';
   hubQueueRows();
 }
 function hubQFSet(k, v){ hubQF()[k] = v; hubQueueRows(); }
