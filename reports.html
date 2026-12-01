@@ -78,6 +78,7 @@ ul.l{margin:0;padding-left:18px}
 
 <script>
 // ====== CONFIG ======
+// Content-Type text/plain = "simple request": browser tidak kirim preflight OPTIONS (n8n membalas OPTIONS dengan 405). n8n tetap membaca body JSON-nya.
 const WEBHOOK = 'https://n8n.orightai.com/webhook/generate-report';   // production URL (workflow must be Active)
 // ====================
 const TX = {
@@ -312,7 +313,7 @@ async function generate(){
   else body.date=($('month').value||'')+'-01';
   $('out').innerHTML=`<div class="msg info">${esc(t('loading'))}</div>`;$('go').disabled=true;$('copy').disabled=$('pdf').disabled=true;
   try{
-    const res=await fetch(WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const res=await fetch(WEBHOOK,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body)});
     const txt=await res.text();
     if(!txt.trim())throw new Error(t('emptyResp'));
     let d;try{d=JSON.parse(txt)}catch(e){throw new Error(txt.slice(0,200))}
