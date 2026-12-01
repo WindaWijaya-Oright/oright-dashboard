@@ -582,6 +582,8 @@
 .x-slide label.f{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--ink-faint);text-transform:uppercase;margin:12px 0 4px}
 .x-slide input,.x-slide select,.x-slide textarea{width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px;color:var(--ink);background:#fff}.x-slide textarea{min-height:90px;line-height:1.55;resize:vertical}
 .x-slide textarea.big{min-height:230px}.x-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#xForm textarea#fRaw{max-height:340px;overflow:auto}
+#xForm label.x-consent{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12.5px;line-height:1.45;cursor:pointer}#xForm label.x-consent input{width:auto;flex:none;margin:2px 0 0;padding:0}
 .x-note{border-radius:10px;padding:9px 12px;font-size:12.5px;margin:8px 0;line-height:1.5}.x-note.amber{background:var(--amber-soft);color:#6B4700}.x-note.green{background:var(--green-soft);color:#2F5A10}.x-note.blue{background:var(--brand-soft);color:#14463A}.x-note.red{background:var(--red-soft);color:var(--red)}
 /* ---- v12: lead at a glance + conversation thread ---- */
 .x-sum{border:1px solid var(--border);border-radius:12px;background:#fff;padding:12px 14px;margin-top:12px}
@@ -3914,8 +3916,8 @@ const xClickChips = o => Object.keys(o || {}).filter(k => o[k] > 0).map(k => '<s
 
 /* ---------- slide-overs ---------- */
 function xOpen(id){ $x('xShade').classList.add('on'); $x(id).classList.add('on'); }
-function xCloseAll(){ $x('xShade').classList.remove('on'); ['xDraft','xLead','xForm','xBrief'].forEach(i => $x(i).classList.remove('on')); }
-function lBack(){ $x('xForm').classList.remove('on'); $x('xBrief').classList.remove('on'); }
+function xCloseAll(){ if(!recMayClose()) return; $x('xShade').classList.remove('on'); ['xDraft','xLead','xForm','xBrief'].forEach(i => $x(i).classList.remove('on')); }
+function lBack(){ if(!recMayClose()) return; $x('xForm').classList.remove('on'); $x('xBrief').classList.remove('on'); }
 
 /* ---------- hub load ---------- */
 async function hubLoad(force){
@@ -4853,6 +4855,7 @@ function lDraw(){
     return '<div class="x-ev ' + k + '"><div class="m">' + xDate(e.at) + '</div><div class="t">' + escH(e.title || e.kind) + '</div>' + (e.click_links && Object.keys(e.click_links).length ? '<div style="margin-top:4px">' + xClickChips(e.click_links) + '</div>' : '') + (e.subject ? '<div style="color:var(--ink-soft);font-size:12px">Subject: ' + escH(e.subject) + '</div>' : '') + (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '') + (rows.length ? '<div class="kv">' + rows.map(p => '<span>' + p[1] + '</span><span>' + escH(meta[p[0]]) + '</span>').join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="x-empty">Nothing recorded for this lead yet.</div>';
 }
 function lAddMenu(){
+  recReset();
   const L = (HUB.lead && HUB.lead.lead) || {}; $x('fTitle').textContent = 'Add event'; $x('fSub').textContent = L.company || L.name || ''; $x('fMsg').textContent = ''; $x('fSave').style.display = 'none';
   const it = [['meeting', '', 'Meeting', 'Call or visit, with MOM'], ['sample', '', 'Sample sent', 'Products, courier, tracking'], ['quote', '', 'Quotation', 'Prices, MOQ, terms'], ['order', '', 'Won: order', 'PO and order value'], ['lost', '', 'Lost', 'Reason and competitor'], ['nurture', '', 'Keep warm', 'Contact again later'], ['note', '', 'Note', 'Anything else']];
   $x('fBody').innerHTML = '<div class="x-add">' + it.map(x => '<button onclick="lForm(\'' + x[0] + '\')"><span>' + x[2] + '<small>' + x[3] + '</small></span></button>').join('') + '</div>'; xOpen('xForm');
@@ -4877,7 +4880,7 @@ const LOST_REASONS = ['Not interested', 'Unsubscribed', 'Price', 'MOQ', 'Not the
 const FORMS = {
   reply:{ title:'Log a reply', ep:'/hub-log-reply', fields:[['at', 'Received', 'datetime', 1], ['from_name', 'From (name)', 'text'], ['from_email', 'From (email)', 'text'], ['subject', 'Subject', 'text'], ['body', 'Reply text (paste exactly)', 'textarea', 1, 'big'], ['kind', 'What kind of reply is it?', 'select', 1, REPLY_KINDS.map(k => k[0])], ['revisit_date', 'Ask me again on', 'date'], ['referred_to', 'Referred to (name and email)', 'text'], ['questions', 'Questions they asked (one per line)', 'textarea'], ['next_step', 'Next step', 'text'], ['next_step_due', 'Next step due', 'date']] },
   sent:{ title:'Log an email I sent (from Outlook)', ep:'/hub-log-sent', fields:[['at', 'Sent on', 'datetime', 1], ['to_email', 'To (main recipient)', 'text', 1], ['to_name', 'To (name)', 'text'], ['cc', 'CC (separate several with a comma)', 'text'], ['bcc', 'BCC (separate several with a comma)', 'text'], ['subject', 'Subject', 'text', 1], ['body', 'Email text (paste exactly as sent)', 'textarea', 1, 'big'], ['email_no', 'Email number (leave empty = next number)', 'text']] },
-  meeting:{ title:'Meeting + MOM', ep:'/hub-event', type:'meeting', tidy:true, fields:[['at', 'Date and time', 'datetime', 1], ['format', 'Format', 'select', 0, ['Zoom / Teams', 'In person', 'Trade show', 'Phone']], ['attendees', 'Attendees (both sides, with position)', 'textarea', 1], ['summary', 'MOM: summary', 'textarea', 1], ['needs', 'Their needs / pain points', 'textarea'], ['products', 'Products of interest', 'textarea'], ['objections', 'Objections', 'textarea'], ['decisions', 'Decisions', 'textarea'], ['actions', 'Action items (who, deadline)', 'textarea'], ['next_step', 'Next step', 'text', 1], ['next_step_due', 'Next step due', 'date', 1], ['link', 'Link (recording, slides)', 'text']] },
+  meeting:{ title:'Meeting + MOM', ep:'/hub-event', type:'meeting', tidy:true, fields:[['at', 'Date and time', 'datetime', 1], ['format', 'Format', 'select', 0, ['Google Meet', 'Zoom / Teams', 'In person', 'Trade show', 'Phone']], ['attendees', 'Attendees (both sides, with position)', 'textarea', 1], ['summary', 'MOM: summary', 'textarea', 1], ['needs', 'Their needs / pain points', 'textarea'], ['products', 'Products of interest', 'textarea'], ['objections', 'Objections', 'textarea'], ['decisions', 'Decisions', 'textarea'], ['actions', 'Action items (who, deadline)', 'textarea'], ['next_step', 'Next step', 'text', 1], ['next_step_due', 'Next step due', 'date', 1], ['link', 'Link (recording, slides)', 'text']] },
   sample:{ title:'Sample sent', ep:'/hub-event', type:'sample', fields:[['products', 'Products and quantity', 'textarea', 1], ['ship_to', 'Sent to (name)', 'text', 1], ['ship_country', 'Country', 'text', 1], ['ship_date', 'Shipped on', 'date', 1], ['courier', 'Courier', 'text'], ['tracking', 'Tracking number', 'text'], ['eta', 'Expected arrival', 'date'], ['received_date', 'Received on', 'date'], ['who_pays', 'Shipping paid by', 'select', 0, ['O’right', 'Customer']], ['feedback_due', 'Feedback due', 'date'], ['feedback_rating', 'Feedback rating (1-5)', 'select', 0, ['', '1', '2', '3', '4', '5']], ['feedback_notes', 'Feedback', 'textarea'], ['next_step', 'Next step', 'text'], ['next_step_due', 'Next step due', 'date']] },
   quote:{ title:'Quotation', ep:'/hub-event', type:'quote', fields:[['no', 'Quote no.', 'text', 1], ['version', 'Version', 'text', 0, 'v1'], ['at', 'Date', 'date', 1], ['items', 'SKU, qty, unit price', 'textarea', 1], ['currency', 'Currency', 'text', 1], ['moq', 'MOQ', 'text'], ['incoterm', 'Incoterm', 'text'], ['payment_terms', 'Payment terms', 'text'], ['lead_time', 'Lead time', 'text'], ['valid_until', 'Valid until', 'date'], ['status', 'Status', 'select', 0, ['Sent', 'Negotiating', 'Accepted', 'Rejected']], ['response', 'Their response / counter-offer', 'textarea'], ['est_value', 'Estimated value', 'text'], ['expected_close', 'Expected close', 'date'], ['link', 'File link', 'text'], ['next_step', 'Next step', 'text'], ['next_step_due', 'Next step due', 'date']] },
   order:{ title:'Won: order', ep:'/hub-event', type:'order', fields:[['po_no', 'PO number', 'text', 1], ['at', 'PO date', 'date', 1], ['value', 'Order value', 'text', 1], ['currency', 'Currency', 'text', 1], ['products', 'Products and quantity', 'textarea', 1], ['payment_terms', 'Payment terms', 'text'], ['delivery_date', 'Delivery date', 'date'], ['order_type', 'Order type', 'select', 0, ['First order', 'Repeat order']], ['win_reason', 'What made them choose us', 'textarea'], ['reorder_date', 'Reorder reminder', 'date']] },
@@ -4894,9 +4897,10 @@ function xEmailList(v){
 }
 const xNowLocal = () => { const t = new Date(), p = n => String(n).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + 'T' + p(t.getHours()) + ':' + p(t.getMinutes()); };
 function lForm(key){
+  recReset(); $x('fSave').disabled = false;
   const F = FORMS[key]; HUB.form = key; const L = (HUB.lead && HUB.lead.lead) || {}; $x('fSave').style.display = '';
   $x('fTitle').textContent = F.title; $x('fSub').textContent = L.company || L.name || ''; $x('fMsg').textContent = '';
-  let h = F.tidy ? '<div class="x-note blue">Paste your raw notes below and press <b>Tidy with AI</b>. The AI only restructures what you wrote and does not add anything. Check it before saving.</div><label class="f">Raw notes (optional)</label><textarea id="fRaw" placeholder="Paste meeting notes or a transcript"></textarea><button class="x-btn" style="margin-top:8px" id="fTidy" onclick="fTidy()">Tidy with AI</button>' : '';
+  let h = F.tidy ? '<div class="x-note blue">Upload the recording or paste your notes into Raw notes, then press <b>Tidy with AI</b>. The AI only restructures what is there and does not add anything. Check it before saving.</div>' + recHTML() + '<label class="f">Raw notes (optional)</label><textarea id="fRaw" placeholder="Paste meeting notes or a transcript"></textarea><button class="x-btn" style="margin-top:8px" id="fTidy" onclick="fTidy()">Tidy with AI</button>' : '';
   h += F.fields.map(f => { const id = 'f_' + f[0], req = f[3] ? ' *' : ''; let inp;
     if(f[2] === 'textarea') inp = '<textarea id="' + id + '" class="' + (f[4] === 'big' ? 'big' : '') + '"></textarea>';
     else if(f[2] === 'select') inp = '<select id="' + id + '">' + f[4].map(o => '<option>' + escH(o) + '</option>').join('') + '</select>';
@@ -4917,7 +4921,7 @@ function fKindChange(){
 async function fTidy(){
   const raw = $x('fRaw').value.trim(); if(!raw){ $x('fMsg').textContent = 'Paste some notes first.'; return; }
   $x('fTidy').disabled = true; $x('fTidy').textContent = 'Working…'; $x('fMsg').textContent = '';
-  try { const r = await n8nPost('/hub-mom-tidy', { raw, lang:'en' }), m = r.mom || {}; ['summary', 'needs', 'products', 'objections', 'decisions', 'actions', 'next_step'].forEach(k => { if(m[k] && $x('f_' + k)) $x('f_' + k).value = Array.isArray(m[k]) ? m[k].join('\n') : m[k]; }); }
+  try { const r = await n8nPost('/hub-mom-tidy', { raw, lang:'en' }), m = r.mom || {}; ['summary', 'needs', 'products', 'objections', 'decisions', 'actions', 'next_step'].forEach(k => { if(m[k] && $x('f_' + k)) $x('f_' + k).value = Array.isArray(m[k]) ? m[k].join('\n') : m[k]; }); xGrowAll(); }
   catch(e){ $x('fMsg').textContent = 'Could not tidy: ' + e.message + ' (workflow hub-mom-tidy may not be built yet)'; }
   $x('fTidy').disabled = false; $x('fTidy').textContent = 'Tidy with AI';
 }
@@ -4951,9 +4955,236 @@ async function fSave(){
       await n8nPost(F.ep, post);
     }
     else await n8nPost(F.ep, { match_key:HUB.leadKey, type:F.type, data });
-    lBack(); showToast('Saved'); await lOpen(HUB.leadKey); hubLoad(true);
+    recReset(); lBack(); showToast('Saved'); await lOpen(HUB.leadKey); hubLoad(true);
   } catch(e){ $x('fMsg').textContent = 'Not saved: ' + e.message; }
   $x('fSave').disabled = false;
+}
+
+/* ---------- MEETING RECORDING -> Raw notes (talks to n8n /hub-transcribe) ----------
+   The server rejects uploads of a few MB (HTTP 413), so the audio is cut in the browser into parts of at most 90 s
+   (16 kHz mono WAV, under 2.9 MB), cut at the quietest point between 60 and 90 s, and sent one at a time. */
+const REC = { job:null, MIN_S:60, MAX_S:90, TIMEOUT_MS:200000, WAITS:[8000, 30000], WHOLE_MAX:150 * 1024 * 1024 };
+const recRunning = () => !!(REC.job && REC.job.running);
+function recHTML(){
+  return '<label class="f">Meeting recording (optional)</label><input type="file" id="fRec" accept=".m4a,.mp3,.wav,.mp4" onchange="recPick()">' +
+    '<label class="x-consent"><input type="checkbox" id="fConsent"><span>All attendees agreed to be recorded and to have the recording transcribed by AI</span></label>' +
+    '<div id="fKeyBox" style="display:none"><label class="f">Team key</label><input type="password" id="fKey" autocomplete="off" placeholder="Same key as Settings > Email Prompts"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px"><button class="x-btn" id="fRecBtn" onclick="recStart()">Transcribe recording</button><button class="x-btn" id="fRecStop" onclick="recStop()" style="display:none">Stop</button></div>' +
+    '<div id="fRecState" aria-live="polite"></div>';
+}
+function recSay(color, text){ const e = $x('fRecState'); if(e) e.innerHTML = text ? '<div class="x-note ' + color + '">' + escH(text) + '</div>' : ''; }
+function recButtons(){
+  const b = $x('fRecBtn'); if(!b) return;
+  const j = REC.job, run = recRunning();
+  b.disabled = run || !!(j && j.finished);
+  b.textContent = run ? 'Transcribing…' : (j && j.parts && !j.finished && j.next > 0) ? 'Continue from part ' + (j.next + 1) : 'Transcribe recording';
+  $x('fRecStop').style.display = run ? '' : 'none';
+  ['fRec', 'fConsent'].forEach(id => { $x(id).disabled = run; });
+  if($x('fTidy')) $x('fTidy').disabled = run;
+  $x('fSave').disabled = run;
+}
+function recReset(){ const j = REC.job; if(j){ j.running = false; if(j.abort) j.abort.abort(); if(j.wake) j.wake(); } REC.job = null; }
+function recPick(){ recReset(); recSay('', ''); recButtons(); }
+function recStop(){
+  const j = REC.job; if(!j || !j.running) return;
+  j.running = false; if(j.abort) j.abort.abort(); if(j.wake) j.wake();
+  recSay('amber', j.parts && j.next > 0 ? 'Stopped. ' + j.next + ' of ' + j.parts.length + ' parts are in Raw notes.' : 'Stopped.');
+  recButtons();
+}
+/* asked before the form is closed, so an accidental click does not throw away a long transcription */
+function recMayClose(){
+  const j = REC.job, f = $x('xForm'); if(!j || !f || !f.classList.contains('on')) return true;
+  if(j.running){ if(!confirm('The recording is still being transcribed.\n\nClose the form and stop?')) return false; }
+  else if(j.next > 0){ if(!confirm('Close without saving?\n\nThe transcript will be lost.')) return false; }
+  recReset(); return true;
+}
+window.addEventListener('beforeunload', e => { if(recRunning()){ e.preventDefault(); e.returnValue = ''; } });
+
+/* Reading the audio. Decoding a whole one-hour video at once crashes the browser tab, so for m4a / mp4 the AAC audio track is
+   located in the file's index and decoded about 3 minutes at a time. Anything else is decoded in one go, with a size limit. */
+const recCtx = () => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 16000);   // decoding in a 16 kHz context also resamples
+async function recDecodePiece(buf){
+  const audio = await recCtx().decodeAudioData(buf), n = audio.length, c = audio.numberOfChannels;
+  if(c === 1) return { samples:audio.getChannelData(0), rate:audio.sampleRate };
+  const mono = new Float32Array(n);
+  for(let k = 0; k < c; k++){ const d = audio.getChannelData(k); for(let i = 0; i < n; i++) mono[i] += d[i] / c; }
+  return { samples:mono, rate:audio.sampleRate };
+}
+/* returns { sizes, offsets, adts:[profile, frequency index, channels] } for the first AAC track, or null if the file is laid out differently */
+async function recMp4Track(file){
+  const read = async (a, b) => new DataView(await file.slice(a, b).arrayBuffer());
+  const type = (v, o) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
+  let moov = null;
+  for(let at = 0; at + 8 <= file.size;){
+    const h = await read(at, at + 16); let len = h.getUint32(0), head = 8;
+    if(len === 1){ len = h.getUint32(8) * 4294967296 + h.getUint32(12); head = 16; } else if(len === 0) len = file.size - at;
+    if(len < head) return null;
+    if(type(h, 4) === 'moov'){ moov = await read(at + head, at + len); break; }
+    at += len;
+  }
+  if(!moov) return null;
+  const boxes = (from, to) => { const out = []; for(let o = from; o + 8 <= to;){ const len = moov.getUint32(o); if(len < 8 || o + len > to) break; out.push({ t:type(moov, o + 4), a:o + 8, b:o + len }); o += len; } return out; };
+  const child = (box, t) => box && boxes(box.a, box.b).find(x => x.t === t);
+  for(const trak of boxes(0, moov.byteLength).filter(x => x.t === 'trak')){
+    const mdia = child(trak, 'mdia'), hdlr = child(mdia, 'hdlr'); if(!hdlr || type(moov, hdlr.a + 8) !== 'soun') continue;
+    const stbl = child(child(mdia, 'minf'), 'stbl'), stsd = child(stbl, 'stsd'), stsz = child(stbl, 'stsz'), stsc = child(stbl, 'stsc'), stco = child(stbl, 'stco'), co64 = child(stbl, 'co64');
+    if(!stsd || !stsz || !stsc || !(stco || co64) || type(moov, stsd.a + 12) !== 'mp4a') return null;
+    /* decoder settings live in the "esds" box */
+    let o = stsd.a + 16; while(o + 4 < stsd.b && type(moov, o) !== 'esds') o++;
+    if(o + 4 >= stsd.b) return null;
+    o += 8;
+    const desc = tag => { if(moov.getUint8(o++) !== tag) return false; while(moov.getUint8(o++) & 128){} return true; };
+    if(!desc(3)) return null;
+    const flags = moov.getUint8(o + 2); o += 3; if(flags & 128) o += 2; if(flags & 64) o += 1 + moov.getUint8(o); if(flags & 32) o += 2;
+    if(!desc(4) || moov.getUint8(o) !== 0x40) return null;
+    o += 13; if(!desc(5)) return null;
+    const cfg = moov.getUint16(o), object = cfg >> 11, freq = (cfg >> 7) & 15, channels = (cfg >> 3) & 15;
+    if(![2, 5, 29].includes(object) || freq > 12 || channels < 1 || channels > 7) return null;
+    /* where every audio frame sits in the file */
+    const fixed = moov.getUint32(stsz.a + 4), count = moov.getUint32(stsz.a + 8);
+    if(!count) return null;
+    const sizes = new Uint32Array(count), offsets = new Float64Array(count);
+    for(let i = 0; i < count; i++) sizes[i] = fixed || moov.getUint32(stsz.a + 12 + i * 4);
+    const big = !stco, table = stco || co64, chunks = moov.getUint32(table.a + 4), runs = moov.getUint32(stsc.a + 4);
+    let s = 0, run = 0;
+    for(let c = 0; c < chunks && s < count; c++){
+      while(run + 1 < runs && moov.getUint32(stsc.a + 8 + (run + 1) * 12) <= c + 1) run++;
+      let at = big ? moov.getUint32(table.a + 8 + c * 8) * 4294967296 + moov.getUint32(table.a + 12 + c * 8) : moov.getUint32(table.a + 8 + c * 4);
+      for(let k = moov.getUint32(stsc.a + 12 + run * 12); k > 0 && s < count; k--, s++){ offsets[s] = at; at += sizes[s]; }
+    }
+    return s === count ? { sizes, offsets, adts:[1, freq, channels] } : null;
+  }
+  return null;
+}
+async function recDecodeTrack(file, tr, progress){
+  const PER = 8000, count = tr.sizes.length, pieces = [], [profile, freq, ch] = tr.adts;
+  let total = 0, rate = 16000;
+  for(let a = 0; a < count; a += PER){
+    const b = Math.min(count, a + PER);
+    let lo = Infinity, hi = 0, bytes = 0;
+    for(let i = a; i < b; i++){ lo = Math.min(lo, tr.offsets[i]); hi = Math.max(hi, tr.offsets[i] + tr.sizes[i]); bytes += tr.sizes[i] + 7; }
+    if(hi > file.size) throw new Error('incomplete file');
+    const src = new Uint8Array(await file.slice(lo, hi).arrayBuffer()), out = new Uint8Array(bytes);
+    for(let i = a, p = 0; i < b; i++){
+      const len = tr.sizes[i] + 7, from = tr.offsets[i] - lo;   // each frame gets a 7-byte ADTS header so the browser can decode it on its own
+      out.set([0xFF, 0xF1, (profile << 6) | (freq << 2) | (ch >> 2), ((ch & 3) << 6) | (len >> 11), (len >> 3) & 255, ((len & 7) << 5) | 31, 0xFC], p);
+      out.set(src.subarray(from, from + tr.sizes[i]), p + 7); p += len;
+    }
+    const piece = await recDecodePiece(out.buffer);
+    rate = piece.rate; total += piece.samples.length; pieces.push(piece.samples);
+    if(progress(Math.round(b / count * 100)) === false) return null;
+  }
+  const samples = new Float32Array(total);
+  for(let i = 0, p = 0; i < pieces.length; i++){ samples.set(pieces[i], p); p += pieces[i].length; pieces[i] = null; }
+  return { samples, rate };
+}
+async function recDecode(file, progress){
+  if(/\.(m4a|mp4)$/i.test(file.name)){
+    let tr = null; try { tr = await recMp4Track(file); } catch(e){}
+    if(tr) return recDecodeTrack(file, tr, progress);
+  }
+  if(file.size > REC.WHOLE_MAX) throw recFail('This file is too large to read in the browser. Export the audio only, as m4a, and upload that', false);
+  return recDecodePiece(await file.arrayBuffer());
+}
+function recCuts(s, rate){
+  const max = REC.MAX_S * rate, min = REC.MIN_S * rate, win = Math.round(0.3 * rate), step = Math.round(0.1 * rate), parts = [];
+  let a = 0;
+  while(s.length - a > max){
+    let best = a + max, low = Infinity;
+    for(let p = a + min; p + win <= a + max; p += step){ let e = 0; for(let i = p; i < p + win; i++) e += s[i] * s[i]; if(e <= low){ low = e; best = p + (win >> 1); } }
+    parts.push([a, best]); a = best;
+  }
+  if(s.length - a >= rate / 2 || !parts.length) parts.push([a, s.length]);
+  return parts;
+}
+function recWav(s, rate){
+  const v = new DataView(new ArrayBuffer(44 + s.length * 2)), str = (o, t) => { for(let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + s.length * 2, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, s.length * 2, true);
+  for(let i = 0; i < s.length; i++){ const x = Math.max(-1, Math.min(1, s[i])); v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+  return new Blob([v.buffer], { type:'audio/wav' });
+}
+function recKeys(){ const typed = $x('fKey') ? $x('fKey').value.trim() : ''; return [typed, lsGet('oright_prompt_token'), lsGet('oright_admin_token')].filter(Boolean).filter((t, i, a) => a.indexOf(t) === i); }
+function recFail(msg, retry){ const t = String(msg).trim(), e = new Error(/[.!?]$/.test(t) ? t : t + '.'); e.retry = !!retry; return e; }
+async function recSend(job, wav, name){
+  const keys = job.key ? [job.key] : recKeys();
+  for(const key of keys){
+    const fd = new FormData(); fd.append('token', key); fd.append('consent', 'yes'); fd.append('company', job.company); fd.append('audio', wav, name);
+    job.abort = new AbortController(); const timer = setTimeout(() => job.abort.abort(), REC.TIMEOUT_MS);
+    let res, data = null;
+    try { res = await fetch(N8N_BASE + '/hub-transcribe', { method:'POST', body:fd, signal:job.abort.signal }); try { data = await res.json(); } catch(e){} }
+    catch(e){ throw recFail(e.name === 'AbortError' ? 'The server took too long to answer.' : 'Could not reach the server (network problem, or the upload was blocked).', true); }
+    finally { clearTimeout(timer); }
+    const err = String((data && data.error) || '');
+    if(data && data.ok === true){ job.key = key; if(key === ($x('fKey') ? $x('fKey').value.trim() : '')) lsSet('oright_prompt_token', key); return String(data.text || '').trim(); }
+    if(err.indexOf('BAD_KEY') === 0){ job.key = ''; continue; }
+    if(res.status === 404) throw recFail('The hub-transcribe workflow is not active in n8n.', false);
+    if(res.status === 413) throw recFail('The server rejected the upload size (HTTP 413).', false);
+    if(err.indexOf('AI_ERROR') === 0 || err.indexOf('CONFIG_READ_FAILED') === 0) throw recFail(err, true);
+    if(err) throw recFail(err, false);
+    throw recFail('The server did not answer correctly (HTTP ' + res.status + ').', true);
+  }
+  const box = $x('fKeyBox'); if(box){ box.style.display = ''; $x('fKey').focus(); }
+  throw recFail(keys.length ? 'The key was not accepted. Type the team key, then continue.' : 'Type the team key first.', false);
+}
+function recAppend(text){
+  const t = $x('fRaw'); if(!t || !text) return;
+  t.value += (t.value && !t.value.endsWith('\n') ? '\n' : '') + text; xGrow(t);
+}
+async function recStart(){
+  if(recRunning()) return;
+  const file = $x('fRec').files[0];
+  if(!file){ recSay('amber', 'Choose a recording first (m4a, mp3, wav or mp4).'); return; }
+  if(!/\.(m4a|mp3|wav|mp4)$/i.test(file.name)){ recSay('amber', 'This file type is not supported. Use m4a, mp3, wav or mp4.'); return; }
+  if(!$x('fConsent').checked){ recSay('amber', 'Tick the box to confirm that all attendees agreed.'); return; }
+  if(!recKeys().length){ $x('fKeyBox').style.display = ''; $x('fKey').focus(); recSay('amber', 'Type the team key first.'); return; }
+  const L = (HUB.lead && HUB.lead.lead) || {};
+  const job = REC.job || (REC.job = { next:0, parts:null, heard:0, company:String(L.company || L.name || '') });
+  job.running = true; job.finished = false; $x('fMsg').textContent = ''; recButtons();
+  const alive = () => REC.job === job && job.running;
+  try {
+    if(!job.parts){
+      recSay('blue', 'Reading the recording. A long file can take a while. Keep this tab open.');
+      await new Promise(r => setTimeout(r, 60));
+      let audio;
+      try { audio = await recDecode(file, pct => { if(!alive()) return false; recSay('blue', 'Reading the recording: ' + pct + '%. Keep this tab open.'); }); }
+      catch(e){ throw e.retry === false ? e : recFail('This browser could not read audio from the file. Check that it plays, or export the audio as m4a or mp3', false); }
+      if(!alive()) return;
+      job.audio = audio; job.parts = recCuts(audio.samples, audio.rate);
+    }
+    const n = job.parts.length, from = job.next, t0 = Date.now();
+    while(job.next < n){
+      const i = job.next, done = i - from;
+      const left = done ? Math.ceil((Date.now() - t0) / done * (n - i) / 60000) : 0;
+      const status = 'Transcribing part ' + (i + 1) + ' of ' + n + '.' + (left ? ' About ' + left + ' min left.' : '') + ' Keep this tab open.';
+      recSay('blue', status);
+      const p = job.parts[i], wav = recWav(job.audio.samples.subarray(p[0], p[1]), job.audio.rate);
+      let text;
+      for(let attempt = 0; ; attempt++){
+        try { text = await recSend(job, wav, 'part-' + String(i + 1).padStart(3, '0') + '.wav'); break; }
+        catch(e){
+          if(!alive()) return;
+          if(!e.retry || attempt >= REC.WAITS.length) throw e;
+          recSay('amber', 'Part ' + (i + 1) + ' failed (' + e.message + ') Trying again…');
+          await new Promise(r => { job.wake = r; setTimeout(r, REC.WAITS[attempt]); });
+          if(!alive()) return;
+          recSay('blue', status);
+        }
+      }
+      if(!alive()) return;
+      if(text){ job.heard++; recAppend(text); }
+      job.next++;
+    }
+    job.running = false; job.finished = true; job.audio = null;
+    if(job.heard) recSay('green', 'Done: ' + n + ' part' + (n === 1 ? '' : 's') + ' transcribed. Names, numbers, prices and MOQ can be wrong, and speakers are not labelled. Check Raw notes, then press Tidy with AI.');
+    else recSay('amber', 'No speech was found in this recording.');
+  } catch(e){
+    if(REC.job !== job) return;
+    job.running = false;
+    const n = job.parts ? job.parts.length : 0;
+    recSay('amber', (n ? 'Stopped at part ' + (job.next + 1) + ' of ' + n + ': ' : '') + e.message + (job.next > 0 ? ' The text so far is in Raw notes.' : ''));
+  }
+  recButtons();
 }
 
 /* ---------- BRIEF ---------- */
