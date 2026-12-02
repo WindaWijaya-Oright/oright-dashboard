@@ -872,6 +872,36 @@ tr.row.br-p td:first-child{box-shadow:inset 4px 0 0 #0D312F;}
 .x-legend{gap:14px;} .x-legend i{width:16px; height:12px; vertical-align:-1px;}
 .db-foot{font-size:11.5px; color:var(--ink-faint); margin:10px 2px; line-height:1.55;}
 .db-foot:empty{display:none;}
+
+/* dashboard world map */
+.dbm-panel{padding-bottom:16px}
+.dbm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.dbm-head h3{margin:0}.dbm-sub{font-size:12.5px;color:var(--ink-faint);margin-top:3px}
+.dbm-pills{display:inline-flex;background:var(--g1);border-radius:999px;padding:3px;gap:2px}
+.dbm-pills button{border:0;background:transparent;padding:6px 14px;border-radius:999px;font:600 12px 'Figtree',sans-serif;color:var(--ink-soft);cursor:pointer}
+.dbm-pills button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(13,49,47,.14)}
+.dbm-grid{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(220px,1fr);gap:18px;align-items:stretch}
+.dbm-sea{position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#F6FAF1 0%,#E7F0DE 100%);box-shadow:inset 0 0 0 1px rgba(111,158,76,.18)}
+.dbm-sea:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(111,158,76,.20) 1px,transparent 1.2px);background-size:15px 15px;opacity:.7;pointer-events:none}
+.dbm-sea svg{position:relative;width:100%;height:auto;display:block}
+.dbm-land{fill:#DDE4D1;stroke:#fff;stroke-width:.55;transition:filter .15s}
+.dbm-land.has{stroke:#fff;stroke-width:.7;filter:drop-shadow(0 1px 1.2px rgba(20,48,43,.28))}
+.dbm-land:hover,.dbm-pt:hover{stroke:#14302B;stroke-width:1.3;cursor:pointer;filter:brightness(1.08)}
+.dbm-pt{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 1px 1.5px rgba(20,48,43,.35))}
+.dbm-halo{fill:none;stroke-width:1.2;opacity:.55;transform-box:fill-box;transform-origin:center;animation:dbmPulse 2.6s ease-out infinite}
+@keyframes dbmPulse{0%{transform:scale(.8);opacity:.7}100%{transform:scale(2.4);opacity:0}}
+.dbm-leg{position:absolute;left:14px;bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.88);backdrop-filter:blur(4px);padding:6px 12px;border-radius:999px;font-size:11.5px;color:var(--ink-soft);box-shadow:0 1px 6px rgba(13,49,47,.12)}
+.dbm-leg span{display:inline-flex;align-items:center;gap:5px}.dbm-leg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.dbm-side{display:flex;flex-direction:column;gap:12px}
+.dbm-big{display:flex;align-items:baseline;gap:8px}.dbm-big b{font:500 38px/1 'Jost','Figtree',sans-serif;color:var(--ink)}.dbm-big span{font-size:12.5px;color:var(--ink-faint)}
+.dbm-rank{display:flex;flex-direction:column;gap:9px}
+.dbm-r{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px}
+.dbm-r em{font-style:normal;color:var(--ink-faint);font-size:11px;text-align:right}
+.dbm-r .nm{display:flex;flex-direction:column;gap:4px;min-width:0}.dbm-r .nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbm-r .bar{height:5px;border-radius:99px;background:var(--g1);overflow:hidden}.dbm-r .bar i{display:block;height:100%;border-radius:99px}
+.dbm-r b{font-variant-numeric:tabular-nums}
+.dbm-more{font-size:12px;color:var(--ink-faint)}
+@media(max-width:1000px){.dbm-grid{grid-template-columns:1fr}}
 @media(max-width:1100px){.db-hero,.db-mapwrap{grid-template-columns:1fr;} .tg{border-left:0; padding-left:0; border-top:1px solid var(--border); padding-top:16px;} .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* pipeline */
@@ -4404,7 +4434,7 @@ function hubQueueRows(){
     const q = r.q, c = r.c, low = !!q.below_min;
     let div = ''; if(r.first && low && !seenLow && ix > 0 && F.sort === 'fit' && FM) div = '<tr class="qdiv"><td colspan="7">Below Fit ' + FM + ' · lower priority. Still ready to write if it makes sense.</td></tr>';
     if(r.first && low) seenLow = true;
-    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + (q.email_no > 1 ? '<span class="x-pill amber">Follow-up ' + (q.email_no - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r"><button class="x-btn p" style="padding:5px 12px">Write</button></td></tr>';
+    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r"><button class="x-btn p" style="padding:5px 12px">Write</button></td></tr>';
   }).join('') : '<tr><td colspan="7" class="x-empty">No lead matches these filters. Press Reset.</td></tr>';
 }
 HUB.sf = HUB.sf || { sender:'', from:'', to:'', q:'' };
@@ -4516,9 +4546,11 @@ function dDeliverText(){
   $x('dDeliver').innerHTML = (HUB.testMode && HUB.testAddr && sel !== '__other') ? 'Test mode: this will be delivered to <b>' + escH(HUB.testAddr) + '</b>, not to ' + escH(sel) + '.' : '';
 }
 function dToChange(){ $x('dToCard').style.display = 'none'; $x('dToSel').style.display = ''; $x('dToSel').focus(); }
+function cNo(q, email){ const c = ((q && q.contacts) || []).find(x => x.email === email); return (c && c.email_no) || (q && q.email_no) || 1; }
+function cNoTag(c){ if(!c || c.email_no == null) return ''; return c.email_no > 1 ? ' · follow-up #' + c.email_no : ' · first email'; }
 function dFillRecip(q, d){
   const list = (q.contacts && q.contacts.length) ? q.contacts : ((q.contact && q.contact.email) ? [q.contact] : []); HUB.recips = list;
-  $x('dToSel').innerHTML = list.map(c => '<option value="' + escH(c.email) + '">' + escH((c.name || (isServiceBox(c) ? 'Customer service inbox' : (c.kind === 'Personal' ? 'Personal mailbox' : 'Company address'))) + (c.title ? ' · ' + c.title : '') + (c.dom === 'mismatch' ? ' DIFFERENT DOMAIN' : '') + ' · ' + c.email) + '</option>').join('') + '<option value="__other">Other address…</option>';
+  $x('dToSel').innerHTML = list.map(c => '<option value="' + escH(c.email) + '">' + escH((c.name || (isServiceBox(c) ? 'Customer service inbox' : (c.kind === 'Personal' ? 'Personal mailbox' : 'Company address'))) + (c.title ? ' · ' + c.title : '') + (c.dom === 'mismatch' ? ' DIFFERENT DOMAIN' : '') + ' · ' + c.email + cNoTag(c)) + '</option>').join('') + '<option value="__other">Other address…</option>';
   const want = ((d && d.to_email) || (list[0] && list[0].email) || '').toLowerCase();
   $x('dToSel').value = list.some(c => c.email === want) ? want : (list.length ? list[0].email : '__other'); dDeliverText();
 }
@@ -4527,7 +4559,7 @@ function dRecipChange(){
   if(sel === '__other'){ dCount(); return; }
   const c = (HUB.recips || []).find(x => x.email === sel), q = HUB.qItem;   // a different person needs a different email, so write it again for them
   $x('dRegen').disabled = true; $x('dSend').disabled = true; $x('dSchedBtn').disabled = true;
-  dGenerate({ match_key:q.match_key, email_no:q.email_no || 1, contact_email:sel }, 'Writing for ' + ((c && c.name) || 'the company team'));
+  dGenerate({ match_key:q.match_key, email_no:cNo(q, sel), contact_email:sel }, 'Writing for ' + ((c && c.name) || 'the company team'));
 }
 function dOpen(i, email){ return dOpenItem(HUB.queue.items[i], email); }
 const REL_ROLE = /(buy|purchas|procure|sourc|category|merchandis|product|brand|retail|partner|business dev|supply|sales|commercial|amenit|f&b|housekeeping|rooms|operations|distribut|import)/i;
@@ -4680,7 +4712,7 @@ async function dOpenItem(q, email){
 async function dWriteGo(){
   const q = HUB.qItem, r = document.querySelector('#dPick input[name="dPickR"]:checked'); if(!q || !r) return;
   const email = r.value; dState('compose'); dFillRecip(q, { to_email: email });
-  await dGenerate({ match_key:q.match_key, email_no:q.email_no || 1, contact_email: email }, 'Writing the draft');
+  await dGenerate({ match_key:q.match_key, email_no:cNo(q, email), contact_email: email }, 'Writing the draft');
 }
 async function dGenerate(body, label){
   dGenStart(label || 'Writing the draft');
@@ -4742,7 +4774,7 @@ function dAtHint(){
   const mine = Intl.DateTimeFormat().resolvedOptions().timeZone, f = (z, o) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone:z, weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', hourCycle:'h23' }, o || {})).format(new Date(r.ms));
   el.innerHTML = '<b>Leaves at ' + escH(f(r.tz)) + '</b> in ' + escH(r.tz.replace(/_/g, ' ')) + '<br><span style="color:var(--ink-soft)">= ' + escH(f(mine)) + ' your time (' + escH(mine.replace(/_/g, ' ')) + ') = ' + escH(f('UTC', { weekday:undefined })) + ' UTC</span>' + r.warn.map(w => '<div style="color:var(--amber);margin-top:4px">' + escH(w) + '</div>').join('');
 }
-async function dRegen(){ const q = HUB.qItem, sel = $x('dToSel').value; $x('dRegen').disabled = true; $x('dSend').disabled = true; $x('dSchedBtn').disabled = true; await dGenerate({ match_key:q.match_key, email_no:q.email_no || 1, rewrite:true, current_body:$x('dBody').value, contact_email:(sel && sel !== '__other') ? sel : undefined }, 'Writing a new version'); }
+async function dRegen(){ const q = HUB.qItem, sel = $x('dToSel').value; $x('dRegen').disabled = true; $x('dSend').disabled = true; $x('dSchedBtn').disabled = true; await dGenerate({ match_key:q.match_key, email_no:cNo(q, (sel && sel !== '__other') ? sel : ''), rewrite:true, current_body:$x('dBody').value, contact_email:(sel && sel !== '__other') ? sel : undefined }, 'Writing a new version'); }
 async function dSend(mode, confirmRisky){
   const d = HUB.draft; if(!d) return; const later = mode === 'later'; let at = null;
   { const S = HUB.queue && HUB.queue.safety;
@@ -6265,6 +6297,8 @@ function dashDraw(){
   /* 2. pipeline */
   h += '<div class="x-panel df-panel"><h3>Pipeline <span class="db-tot">% = share of the stage before</span></h3><div class="df-flow">' + dashFlow(F) + '</div></div>';
 
+  h += '<div class="x-panel dbm-panel"><div class="dbm-head"><div><h3>Where we are reaching</h3><div class="dbm-sub">Every country with outreach so far. Hover a country for details.</div></div><div class="dbm-pills" id="dbmPills"><button type="button" class="on" onclick="dbMapMode(\'contacted\')">Contacted</button><button type="button" onclick="dbMapMode(\'replied\')">Replied</button></div></div><div class="dbm-grid"><div class="dbm-sea"><svg id="dbMap" viewBox="0 0 960 500" role="img" aria-label="World map of countries reached"></svg><div class="dbm-leg" id="dbMapLeg"></div></div><div class="dbm-side" id="dbMapSide"></div></div></div>';
+
   /* 3a. activity per month */
   const months = [];
   for(let m = (days[0] || nowM).slice(0, 7); m <= nowM && months.length < 120; ){ months.push(m); const y = +m.slice(0, 4), n = +m.slice(5, 7); m = n === 12 ? (y + 1) + '-01' : y + '-' + String(n + 1).padStart(2, '0'); }
@@ -6309,6 +6343,7 @@ function dashDraw(){
 
   h += '<div class="db-foot">Since the start. Replies and meetings are logged by hand.' + (M.undated ? ' ' + opPl(M.undated, 'email') + ' without a send date ' + (M.undated === 1 ? 'is' : 'are') + ' not in the activity chart.' : '') + (OPS.sumErr ? ' <b>Lead database figures could not be loaded (dashboard-summary).</b>' : '') + '</div>';
   body.innerHTML = h;
+  try { xMapBuild(M, OPS.S); dbMapDraw(); } catch(e){ const sd = $x('dbMapSide'); if(sd) sd.innerHTML = '<div class="x-empty">Map could not be drawn.</div>'; }
 
   body.querySelectorAll('button.df-st').forEach(el => {
     const i = +el.getAttribute('data-i');
@@ -6358,6 +6393,27 @@ function xMapDraw(){
   $x('xMapList').innerHTML = top.length ? '<table class="x-tbl"><thead><tr><th>Top countries</th><th class="r">' + { contacted:'Contacted', replied:'Replied', qualified:'Qualified' }[mode] + '</th></tr></thead><tbody>' + top.slice(0, 10).map(n => '<tr><td><i class="db-sw" style="background:' + col(xMapData[n][mode]) + '"></i>' + escH(xDisp(n)) + '</td><td class="r"><b>' + opNum(xMapData[n][mode]) + '</b></td></tr>').join('') + '</tbody></table>' + (top.length > 10 ? '<div class="db-foot">and ' + (top.length - 10) + ' more on the map</div>' : '') : '';
   $x('xMapOff').textContent = xMapOffList.length ? 'Not drawn on the map (name not recognised or too small): ' + xMapOffList.join(', ') : '';
 }
+
+/* ---------------- DASHBOARD WORLD MAP ---------------- */
+const DBM_SCALE = { contacted:['#CFE3B8','#9CC27A','#5E9A3F','#1F5A32'], replied:['#F6E3A8','#E8BE55','#C98A1B','#8A5200'] };
+function dbMapDraw(){
+  const svg = $x('dbMap'); if(!svg) return;
+  const mode = OPS.dbMode || 'contacted', sc = DBM_SCALE[mode], br = xMapBreaks(Object.keys(xMapData).map(k => xMapData[k][mode]));
+  const col = v => { if(!v) return null; let i = 0; while(i + 1 < br.length && v >= br[i + 1]) i++; return sc[Math.min(i, sc.length - 1)]; };
+  let h = '';
+  XMAP.paths.forEach(p => { const f = col((xMapData[p.n] || {})[mode]); h += '<path class="dbm-land' + (f ? ' has' : '') + '" data-n="' + escH(p.n) + '" d="' + p.d + '"' + (f ? ' style="fill:' + f + '"' : '') + '/>'; });
+  Object.keys(XMAP.pts).forEach(n => { const f = col((xMapData[n] || {})[mode]), p = XMAP.pts[n]; if(!f) return; h += '<circle class="dbm-halo" cx="' + p[0] + '" cy="' + p[1] + '" r="5" style="stroke:' + f + '"/><circle class="dbm-pt" data-n="' + escH(n) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (n === 'Malta' ? 3.5 : 5) + '" style="fill:' + f + '"/>'; });
+  svg.innerHTML = h;
+  svg.querySelectorAll('[data-n]').forEach(el => { const n = el.getAttribute('data-n'); el.onmousemove = e => { const c = xMapData[n]; xTipShow(e, '<b>' + escH(xDisp(n)) + '</b>' + (c ? xTR([['Contacted', c.contacted], ['Replied', c.replied]]) : '<div class="r"><span>No outreach yet</span><span></span></div>')); }; el.onmouseleave = xTipHide; });
+  const lab = mode === 'replied' ? 'Companies replied' : 'Companies contacted';
+  $x('dbMapLeg').innerHTML = br.length ? '<span><b>' + lab + '</b></span>' + br.map((b, i) => { const hi = br[i + 1] ? br[i + 1] - 1 : null; return '<span><i style="background:' + sc[Math.min(i, sc.length - 1)] + '"></i>' + (hi == null ? b + '+' : (hi === b ? b : b + '–' + hi)) + '</span>'; }).join('') + '<span><i style="background:#DDE4D1"></i>none</span>' : '<span>No ' + lab.toLowerCase() + ' yet</span>';
+  const top = Object.keys(xMapData).filter(n => xMapData[n][mode] > 0).sort((a, b) => xMapData[b][mode] - xMapData[a][mode] || xMapData[b].contacted - xMapData[a].contacted);
+  const max = top.length ? xMapData[top[0]][mode] : 1, tot = top.reduce((a, n) => a + xMapData[n][mode], 0);
+  $x('dbMapSide').innerHTML = '<div class="dbm-big"><b>' + opNum(top.length) + '</b><span>' + (top.length === 1 ? 'country' : 'countries') + ' · ' + opNum(tot) + ' ' + (mode === 'replied' ? 'replies' : 'companies') + '</span></div>' +
+    (top.length ? '<div class="dbm-rank">' + top.slice(0, 7).map((n, i) => { const c = xMapData[n]; return '<div class="dbm-r"><em>' + (i + 1) + '</em><div class="nm"><span>' + escH(xDisp(n)) + '</span><div class="bar"><i style="width:' + Math.max(4, c[mode] / max * 100) + '%;background:' + col(c[mode]) + '"></i></div></div><b>' + opNum(c[mode]) + '</b></div>'; }).join('') + '</div>' + (top.length > 7 ? '<div class="dbm-more">and ' + (top.length - 7) + ' more</div>' : '') : '<div class="x-empty">Nothing here yet.</div>') +
+    '<button type="button" class="db-link" onclick="showPage(\'market\'); showMiTab(\'map\')">Open full map</button>';
+}
+function dbMapMode(m){ OPS.dbMode = m; const p = $x('dbmPills'); if(p) p.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + m + "'") >= 0)); dbMapDraw(); }
 function xMapMode(m){ OPS.mapMode = m; const p = $x('xMap'); if(!p) return; const seg = p.closest('.x-panel').querySelectorAll('.x-seg button'); seg.forEach(b => b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + m + "'") >= 0)); xMapDraw(); }
 
 /* ---------------- PIPELINE (one screen: stages on top, one action list below) ---------------- */
