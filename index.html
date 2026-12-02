@@ -1630,17 +1630,13 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
       <div class="mi-tabs">
         <div class="mi-tab active" data-set="v11" onclick="showSetTab('v11')">Controls</div>
         <div class="mi-tab" data-set="prompts" onclick="showSetTab('prompts')">Email Prompts</div>
-        <div class="mi-tab" data-set="facts" onclick="showSetTab('facts')">Facts &amp; Offer</div>
       </div>
 
       <!-- CONTROLS (v11) -->
       <div class="set-page active" id="set-v11"><div id="setV11"></div></div>
 
-      <!-- EMAIL PROMPTS (Prompt_API) -->
-      <div class="set-page" id="set-prompts" style="display:none;"><div id="prRoot"></div></div>
-
-      <!-- FACTS & OFFER (Facts_API) -->
-      <div class="set-page" id="set-facts" style="display:none;"><div id="faRoot"></div></div>
+      <!-- EMAIL PROMPTS (Prompt_API) + FACTS & OFFER (Facts_API), one tab with two sections -->
+      <div class="set-page" id="set-prompts" style="display:none;"><div id="prSwitch"></div><div id="prRoot"></div><div id="faRoot" style="display:none;"></div></div>
 
       <!-- SEARCH KEYWORDS -->
       <div class="set-page" id="set-keywords" style="display:none;">
@@ -3228,14 +3224,23 @@ function initWorldMap(byCountry){
   });
 }
 
+let PR_SUB = 'prompts';
+function prSubDraw(){
+  const sw = document.getElementById('prSwitch'); if(!sw) return;
+  const pill = (k, l) => '<div class="fu-pill' + (PR_SUB === k ? ' active' : '') + '" onclick="PR_SUB=\'' + k + '\';prSubDraw()">' + l + '</div>';
+  sw.innerHTML = '<div class="fu-pill-row" style="margin-bottom:6px">' + pill('prompts', 'Email prompts') + pill('facts', 'Facts &amp; Offer') + '</div>' +
+    '<div class="sf-h" style="margin-bottom:12px">' + (PR_SUB === 'facts' ? '<b>What it does:</b> the only facts the email writer may state about each brand, plus the one offer it may make. <b>If you change it:</b> the next emails written use the new text. A wrong fact here ends up in real emails.' : '<b>What it does:</b> the writing instructions for each person and channel. <b>If you change it:</b> the next email written for that person and channel follows the new prompt. Each save keeps the old version.') + '</div>';
+  document.getElementById('prRoot').style.display = PR_SUB === 'prompts' ? '' : 'none';
+  document.getElementById('faRoot').style.display = PR_SUB === 'facts' ? '' : 'none';
+  if(PR_SUB === 'facts') faInit(); else prInit();
+}
 function showSetTab(name){
   document.querySelectorAll('.mi-tab[data-set]').forEach(t=>t.classList.remove('active'));
   document.querySelector('.mi-tab[data-set="'+name+'"]').classList.add('active');
   document.querySelectorAll('.set-page').forEach(p=>p.style.display='none');
   document.getElementById('set-'+name).style.display='block';
   if(name==='v11') setLoad();
-  if(name==='prompts') prInit();
-  if(name==='facts') faInit();
+  if(name==='prompts') prSubDraw();
 }
 
 let currentPromptType='personal', currentFu=1, currentChannel='distributor', currentTier='oright', currentEsg='high';
@@ -5209,7 +5214,7 @@ const SET = { data:null, err:null, tok:null, tab:'send', draft:{}, busy:false, p
 const PR = { data: null, brand: '', person: '', sel: '', hist: null, dirty: false, busy: false, msg: null };
 const PR_HIDE_CH = { ECOMMERCE: 1, DEFAULT: 1 };   // not shown: online stores are handled under Retail; no fallback prompt in the UI
 const PR_BRAND_LABEL = { ORIGHT: "O'right", PRO: "O'right PRO" };
-function prTok(){ return lsGet('oright_prompt_token') || ''; }
+function prTok(){ return lsGet('oright_prompt_token') || lsGet('oright_admin_token') || ''; }
 function prMe(){ return String(getCurrentUser() || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }   // who is using the dashboard (for the audit trail and the team-key rule)
 function prBox(){ return document.getElementById('prRoot'); }
 function prFmt(t){ if(!t) return ''; const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}); }
@@ -5347,7 +5352,7 @@ function prInit(){ if(!PR.data && !PR.busy){ prLoad(false); } else prRender(); }
 /* ===== Facts & Offer screen (Settings > Facts & Offer). Talks to n8n Facts_API: GET /hub-facts, POST /hub-facts-save ===== */
 const FA = { data: null, brand: 'ORIGHT', facts: [], offer: '', hist: {}, histOpen: {}, msg: null, busy: false };
 const FA_BRAND = { ORIGHT: "O'right", PRO: "O'right PRO" };
-function faTok(){ return lsGet('oright_prompt_token') || ''; }
+function faTok(){ return lsGet('oright_prompt_token') || lsGet('oright_admin_token') || ''; }
 function faMe(){ return String(getCurrentUser() || ''); }
 function faBox(){ return document.getElementById('faRoot'); }
 function faFmt(t){ if(!t) return ''; const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}); }
@@ -5647,55 +5652,68 @@ function setGrow(root){
 document.addEventListener('toggle', e => { if(e.target && e.target.tagName === 'DETAILS' && e.target.open) setGrow(e.target); }, true);
 function setBrandSwitch(cur, fn){ return '<div class="fu-pill-row" style="margin-bottom:10px">' + [['ORIGHT', "O'right"], ['PRO', "O'right PRO"]].map(b => '<div class="fu-pill' + (cur === b[0] ? ' active' : '') + '" onclick="' + fn + '(\'' + b[0] + '\')">' + b[1] + '</div>').join('') + '</div>'; }
 function setChBrand(b){ SET.cb = b; setDraw(); }
-function setRBrand(b){ SET.rb = b; setDraw(); }
 function setChannelsHtml(){
-  const C = SET.data.channels || [], brand = SET.cb || 'ORIGHT';
-  if(!C.length) return '<div class="x-empty">No channels found in the Channels tab.</div>';
-  const names = []; C.forEach(c => { if(names.indexOf(c.Channel) < 0) names.push(c.Channel); });
-  if(names.indexOf(SET.ch) < 0) SET.ch = names[0];
-  const mine = n => C.find(c => c.Channel === n && c.Brand === brand), base = n => C.find(c => c.Channel === n && c.Brand === 'ORIGHT'), cur = mine(SET.ch), bname = brand === 'PRO' ? "O'right PRO" : "O'right";
-  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the text the AI scorer reads to judge how well a lead fits a channel. <b>If you change it:</b> leads scored from now on get different Fit scores. Old scores stay.<br>Pick the brand first: O\'right and O\'right PRO can have different profiles. A PRO channel without its own profile is scored with the O\'right one.</div>' +
+  const C = SET.data.channels || [], brand = SET.cb || 'ORIGHT', bname = brand === 'PRO' ? "O'right PRO" : "O'right";
+  const mine = C.filter(c => c.Brand === brand);
+  if(mine.length && !mine.some(c => c.Channel === SET.ch)) SET.ch = mine[0].Channel;
+  const cur = mine.find(c => c.Channel === SET.ch);
+  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the text the AI scorer reads to judge how well a lead fits a channel. <b>If you change it:</b> leads scored from now on get different Fit scores. Old scores stay.<br>Each brand has its own channels. Pick the brand first, then the channel.</div>' +
     setBrandSwitch(brand, 'setChBrand') +
-    '<div class="fu-pill-row" style="margin-bottom:10px">' + names.map(n => { const m = mine(n); return '<div class="fu-pill' + (n === SET.ch ? ' active' : '') + '" onclick="SET.ch=\'' + escH(n) + '\';setDraw()">' + escH(n) + (!m ? ' (uses O\'right)' : (m.Active ? '' : ' (off)')) + '</div>'; }).join('') + '<div class="fu-pill" onclick="setChannelAdd()">+ Add channel</div></div>';
-  if(!cur){
-    const b = base(SET.ch) || {};
-    return h + '<div class="x-note amber"><b>' + escH(SET.ch) + '</b> has no ' + escH(bname) + ' profile yet, so ' + escH(bname) + ' leads are scored with the O\'right profile below. Create a separate one if ' + escH(bname) + ' should be judged differently.</div><button class="x-btn p" onclick="setChannelCreate(\'' + brand + '\')">Create ' + escH(bname) + ' version (copy of O\'right)</button>' +
-      '<div style="opacity:.6;margin-top:12px"><div class="sf-lb">Description (O\'right profile, read only here)</div><div class="sf-d">' + escH(b.Description) + '</div></div>';
-  }
+    '<div class="fu-pill-row" style="margin-bottom:10px">' + mine.map(c => '<div class="fu-pill' + (c.Channel === SET.ch ? ' active' : '') + '" onclick="SET.ch=\'' + escH(c.Channel) + '\';setDraw()">' + escH(c.Channel) + (c.Active ? '' : ' (off)') + '</div>').join('') + '<div class="fu-pill" onclick="setChannelAdd()">+ Add channel</div></div>';
+  if(!cur) return h + '<div class="x-empty">' + escH(bname) + ' has no channels yet. Use + Add channel.</div>';
   return h + [['Description', 'Description', 'One line on what this channel is.'], ['Target_Company_Types', 'Target company types', 'The kinds of companies that belong here. The scorer checks each lead against this list.'], ['Ideal_Business_Profile', 'Ideal business profile', 'What a perfect lead looks like. The more the lead matches, the higher the Fit.']].map(f => '<label class="sf-lb">' + f[1] + '</label><div class="sf-h">' + f[2] + '</div><textarea class="body-textarea" id="chf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
-    '<div class="sf-act"><label class="sf-sw"><input type="checkbox" id="chf_Active" ' + (cur.Active ? 'checked' : '') + '><span></span>Channel active</label><label class="sf-sw"><input type="checkbox" id="chf_Scoring_Enabled" ' + (cur.Scoring_Enabled ? 'checked' : '') + '><span></span>Scoring on</label><button class="x-btn p" onclick="setChannelSave()">Save ' + escH(bname) + ' profile</button></div>' +
-    '<div class="sf-h">Channel active: the channel is used at all. Scoring on: leads in this channel get a Fit score.' + (brand === 'PRO' ? ' (For PRO the on/off switches follow the O\'right row.)' : '') + '</div>';
+    '<div class="sf-act"><label class="sf-sw"><input type="checkbox" id="chf_Active" ' + (cur.Active ? 'checked' : '') + '><span></span>Channel active</label><label class="sf-sw"><input type="checkbox" id="chf_Scoring_Enabled" ' + (cur.Scoring_Enabled ? 'checked' : '') + '><span></span>Scoring on</label><button class="x-btn p" onclick="setChannelSave()">Save ' + escH(cur.Channel) + '</button></div>' +
+    '<div class="sf-h">Channel active: the channel is used at all. Scoring on: leads in this channel get a Fit score.</div>';
 }
 async function setChannelSave(){
   const f = { Description:$x('chf_Description').value, Target_Company_Types:$x('chf_Target_Company_Types').value, Ideal_Business_Profile:$x('chf_Ideal_Business_Profile').value, Active:$x('chf_Active').checked ? 'TRUE' : 'FALSE', Scoring_Enabled:$x('chf_Scoring_Enabled').checked ? 'TRUE' : 'FALSE' };
   const note = prompt('Why are you changing this channel? (saved in Change history)', ''); if(note === null) return;
   try { const r = await setPost({ action:'channel', channel:SET.ch, brand:SET.cb || 'ORIGHT', fields:f, note }); showToast((r.changed || []).length ? 'Channel saved' : 'Nothing changed'); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); }
 }
-async function setChannelCreate(brand){
-  try { await setPost({ action:'channel', channel:SET.ch, brand, create:true, copy_from:'ORIGHT', fields:{}, note:'Separate profile for ' + brand }); showToast('Created. Now edit it'); await setLoad(); } catch(e){ showToast('Not created: ' + e.message); }
-}
 async function setChannelAdd(){
-  const name = (prompt('Name of the new channel (letters and numbers, e.g. Cruise Lines)', '') || '').trim(); if(!name) return;
-  try { await setPost({ action:'channel', channel:name, brand:'ORIGHT', create:true, fields:{ Active:'FALSE', Scoring_Enabled:'FALSE' }, note:'New channel' }); SET.ch = name; SET.cb = 'ORIGHT'; showToast('Channel added, switched OFF. Fill in the profile, then switch it on'); await setLoad(); } catch(e){ alert('Not added:\n' + e.message); }
+  const brand = SET.cb || 'ORIGHT', other = brand === 'PRO' ? 'ORIGHT' : 'PRO';
+  const name = (prompt('Name of the new channel for ' + (brand === 'PRO' ? "O'right PRO" : "O'right") + ' (letters and numbers, e.g. Cruise Lines)', '') || '').trim(); if(!name) return;
+  const C = SET.data.channels || [], inOther = C.some(c => c.Channel.toLowerCase() === name.toLowerCase() && c.Brand === other);
+  try {
+    await setPost({ action:'channel', channel:name, brand, create:true, copy_from:inOther ? other : '', fields:{ Active:'FALSE', Scoring_Enabled:'FALSE' }, note:'New channel' });
+    const key = rubKey(brand, name, C.concat([{ Channel:name, Brand:brand }])), R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, src = R[rubKey('ORIGHT', name, C)] || R.FIT_RUBRIC;
+    if(src && src.text && !R[key]) { try { await setPost({ action:'rubric', key, text:src.text, create:true, note:'Started as a copy for new channel ' + name }); } catch(e){} }
+    SET.ch = name; showToast('Channel added, switched OFF. Fill in its profile and rubric, then switch it on'); await setLoad();
+  } catch(e){ alert('Not added:\n' + e.message); }
 }
-const RUB_HELP = { SYSTEM:'The master instructions the AI scorer always reads first: who it is and how strict to be.', ESG_RUBRIC:'How the ESG (sustainability) score of a lead is judged.', FIT_RUBRIC:'The general rules for the Fit score, used when a channel has no rubric of its own.' };
-function rubHelp(k){ return RUB_HELP[k] || (/^FIT_RUBRIC_/.test(k) ? 'How the Fit score (0-100) is judged for the ' + k.replace('FIT_RUBRIC_', '').replace(/_/g, ' ').toLowerCase() + ' channel.' : 'Scoring instructions.'); }
-function rubEff(){ return (SET.rb || 'ORIGHT') === 'PRO' ? SET.rk + '_PRO' : SET.rk; }
+/* rubric key of a channel: FIT_RUBRIC_<CHANNEL>; a PRO channel that also exists in O'right gets its own _PRO key */
+function rubKey(brand, name, C){
+  const base = 'FIT_RUBRIC_' + String(name).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return brand === 'PRO' && (C || []).some(c => c.Brand === 'ORIGHT' && c.Channel.toLowerCase() === String(name).toLowerCase()) ? base + '_PRO' : base;
+}
+const RUB_HELP = { SYSTEM:'The master instructions the AI scorer always reads first: who it is and how strict to be. Same for both brands.', ESG_RUBRIC:'How the ESG (sustainability) score of a lead is judged. One rubric for both brands.' };
+function rubSel(C){
+  const brand = SET.cb2 || 'ORIGHT', mine = C.filter(c => c.Brand === brand);
+  if(!SET.rs || (/^ch:/.test(SET.rs) && !mine.some(c => 'ch:' + c.Channel === SET.rs))) SET.rs = mine.length ? 'ch:' + mine[0].Channel : 'ESG_RUBRIC';
+  return SET.rs;
+}
+function rubEff(){ const C = SET.data.channels || []; return /^ch:/.test(SET.rs) ? rubKey(SET.cb2 || 'ORIGHT', SET.rs.slice(3), C) : SET.rs; }
+function setRBrand(b){ SET.cb2 = b; SET.rs = ''; setDraw(); }
 function setRubricHtml(){
-  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, keys = Array.from(new Set(Object.keys(R).map(k => k.replace(/_PRO$/, '')))).sort(); if(!keys.length) return '<div class="x-empty">No rubrics found in Scoring_Prompts.</div>';
-  if(keys.indexOf(SET.rk) < 0) SET.rk = keys[0]; const brand = SET.rb || 'ORIGHT', eff = rubEff(), cur = R[eff], bname = brand === 'PRO' ? "O'right PRO" : "O'right";
-  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the written instructions the AI scorer follows to give the score. <b>If you change it:</b> leads scored from now on are judged differently. Each save is a new version, so you can always go back. A PRO lead uses the PRO version when it exists, otherwise the O\'right one.</div>' + setBrandSwitch(brand, 'setRBrand') +
-    '<select onchange="SET.rk=this.value;setDraw()">' + keys.map(k => '<option value="' + escH(k) + '"' + (k === SET.rk ? ' selected' : '') + '>' + escH(k) + '</option>').join('') + '</select><div class="sf-h">' + escH(rubHelp(SET.rk)) + '</div>';
+  const C = SET.data.channels || [], R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, brand = SET.cb2 || 'ORIGHT', mine = C.filter(c => c.Brand === brand);
+  rubSel(C); const eff = rubEff(), cur = R[eff], isCh = /^ch:/.test(SET.rs), chn = isCh ? SET.rs.slice(3) : '';
+  const pill = (v, label) => '<div class="fu-pill' + (SET.rs === v ? ' active' : '') + '" onclick="SET.rs=\'' + escH(v) + '\';setDraw()">' + escH(label) + '</div>';
+  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the written instructions the AI scorer follows to give the score for each channel. <b>If you change it:</b> leads scored from now on are judged differently. Each save is a new version, so you can always go back.<br>Channels here follow the Channel profiles above: add a channel there and its rubric appears here.</div>' +
+    setBrandSwitch(brand, 'setRBrand') +
+    '<div class="fu-pill-row" style="margin-bottom:6px">' + mine.map(c => pill('ch:' + c.Channel, c.Channel)).join('') + '</div>' +
+    '<div class="sf-d">Both brands</div><div class="fu-pill-row" style="margin-bottom:10px">' + pill('ESG_RUBRIC', 'ESG score') + pill('SYSTEM', 'Master instructions') + '</div>';
+  h += '<div class="sf-h">' + escH(isCh ? 'How the Fit score (0-100) is judged for ' + chn + '.' : (RUB_HELP[SET.rs] || '')) + '</div>';
   if(!cur){
-    return h + '<div class="x-note amber">There is no ' + escH(bname) + ' version of <b>' + escH(SET.rk) + '</b>. ' + escH(bname) + ' leads are scored with the O\'right one.</div><button class="x-btn p" onclick="setRubricCreatePro()">Create ' + escH(bname) + ' version (copy of O\'right)</button>';
+    const src = R[rubKey('ORIGHT', chn, C)] || R.FIT_RUBRIC;
+    return h + '<div class="x-note amber">There is no rubric for <b>' + escH(chn || SET.rs) + '</b> yet. Leads are scored with the general Fit rubric until you create one.</div>' + (src && isCh ? '<button class="x-btn p" onclick="setRubricStart()">Create rubric for ' + escH(chn) + ' (start from a copy)</button>' : '');
   }
-  return h + '<div class="sf-d">active version ' + cur.version + ' · ' + cur.text.length + ' characters · ' + escH(bname) + '</div>' +
+  return h + '<div class="sf-d">active version ' + cur.version + ' · ' + cur.text.length + ' characters</div>' +
     '<textarea class="body-textarea" id="rubText" style="min-height:240px;margin-top:8px">' + escH(cur.text) + '</textarea>' +
     '<div class="sf-act"><button class="x-btn p" onclick="setRubricSave()">Save as new version</button>' + (cur.versions.length > 1 ? '<select id="rubVer">' + cur.versions.map(v => '<option value="' + v.version + '">v' + v.version + (v.active ? ' (active)' : '') + ' · ' + v.chars + ' chars</option>').join('') + '</select><button class="x-btn" onclick="setRubricRestore()">Restore this version</button>' : '') + '</div>';
 }
-async function setRubricCreatePro(){
-  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, base = R[SET.rk]; if(!base) return;
-  try { await setPost({ action:'rubric', key:SET.rk + '_PRO', text:base.text, create:true, note:'PRO version started as a copy of the O\'right one' }); showToast('Created. Now edit it'); await setLoad(); } catch(e){ alert('Not created:\n' + e.message); }
+async function setRubricStart(){
+  const C = SET.data.channels || [], R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, chn = SET.rs.slice(3), src = R[rubKey('ORIGHT', chn, C)] || R.FIT_RUBRIC; if(!src) return;
+  try { await setPost({ action:'rubric', key:rubEff(), text:src.text, create:true, note:'Started as a copy' }); showToast('Created. Now edit it'); await setLoad(); } catch(e){ alert('Not created:\n' + e.message); }
 }
 async function setRubricSave(){ const note = prompt('What did you change and why?', ''); if(note === null) return; try { const r = await setPost({ action:'rubric', key:rubEff(), text:$x('rubText').value, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); } }
 async function setRubricRestore(){ const v = $x('rubVer').value; if(!confirm('Restore v' + v + ' as a new version?')) return; try { const r = await setPost({ action:'rubric', key:rubEff(), from_version:v, note:'Restore v' + v }); showToast(r.version ? 'Restored as v' + r.version : 'Already active'); await setLoad(); } catch(e){ showToast('Not restored: ' + e.message); } }
