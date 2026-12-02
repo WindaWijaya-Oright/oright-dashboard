@@ -5450,7 +5450,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['send','Sending & safety'],['score','Scoring'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['send','Sending & safety'],['senders','Senders'],['score','Scoring'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -5458,7 +5458,7 @@ async function setLoad(){
   try { SET.data = await n8nGet('/hub-settings' + (t ? '?token=' + encodeURIComponent(t) : '')); SET.err = null; }
   catch(e){ SET.data = null; SET.err = e; }
   if(SET.data && SET.data.authed && SET.data.values && Number(SET.data.values.FIT_MIN) > 0) lsSet('oright_fit_min', String(SET.data.values.FIT_MIN));
-  SET.draft = {}; setDraw();
+  SET.draft = {}; setDraw(); if(SET.data && SET.data.authed) sndLoad();
 }
 function setUnlock(){
   const v = ($x('setTokIn').value || '').trim(); if(!v) return; lsSet('oright_admin_token', v); setLoad();
@@ -5471,7 +5471,7 @@ function setField(r, v){
   if(r.type === 'bool') inp = '<label class="sf-sw"><input type="checkbox" id="' + id + '" ' + (String(dv).toUpperCase() === 'TRUE' ? 'checked' : '') + ' onchange="setEdit(\'' + r.k + '\',this.checked?\'TRUE\':\'FALSE\')"><span></span>' + (String(dv).toUpperCase() === 'TRUE' ? 'On' : 'Off') + '</label>';
   else if(r.type === 'enum') inp = '<select id="' + id + '" onchange="setEdit(\'' + r.k + '\',this.value)">' + r.options.map(o => '<option' + (o === dv ? ' selected' : '') + '>' + escH(o) + '</option>').join('') + '</select>';
   else inp = '<input id="' + id + '" type="' + (r.type === 'int' || r.type === 'float' ? 'number' : 'text') + '" value="' + escH(dv) + '" ' + (r.min != null ? 'min="' + r.min + '" ' : '') + (r.max != null && (r.type === 'int' || r.type === 'float') ? 'max="' + r.max + '" ' : '') + 'oninput="setEdit(\'' + r.k + '\',this.value,1)">';
-  return '<div class="sf-row' + (changed ? ' ch' : '') + '"><div class="sf-l"><b>' + escH(r.label) + '</b>' + (r.risk ? ' <span class="x-pill ' + (r.risk === 'high' ? 'red' : 'amber') + '">' + (r.risk === 'high' ? 'important' : 'check first') + '</span>' : '') + (r.help ? '<div class="sf-h">' + escH(r.help) + '</div>' : '') + '</div><div class="sf-i">' + inp + (SET.data.sources && SET.data.sources[r.k] === 'default' ? '<div class="sf-d">not in the sheet yet, showing default</div>' : '') + '<div class="sf-e" id="sfe_' + r.k + '"></div></div></div>';
+  return '<div class="sf-row' + (changed ? ' ch' : '') + '"><div class="sf-l"><b>' + escH(r.label) + '</b>' + (r.risk ? ' <span class="x-pill ' + (r.risk === 'high' ? 'red' : 'amber') + '">' + (r.risk === 'high' ? 'important' : 'check first') + '</span>' : '') + setExplain(r) + '</div><div class="sf-i">' + inp + (SET.data.sources && SET.data.sources[r.k] === 'default' ? '<div class="sf-d">not in the sheet yet, showing default</div>' : '') + '<div class="sf-e" id="sfe_' + r.k + '"></div></div></div>';
 }
 function setEdit(k, v, quiet){ SET.draft[k] = v; if(String(v) === String((SET.data.values || {})[k])) delete SET.draft[k]; if(!quiet) setDraw(); else setBarDraw(); }
 function setBarDraw(){
@@ -5507,7 +5507,7 @@ function setGroupHtml(groups){
   groups.forEach(g => {
     const rows = S.filter(r => r.group === g); if(!rows.length) return;
     const adv = g === 'adv';
-    h += '<div class="x-panel" style="margin-bottom:14px">' + (adv ? '<details><summary><h3 style="display:inline">' + escH(G[g]) + '</h3> <span class="x-sub">Used by the scoring workflow. Leave alone unless the scores look wrong.</span></summary>' : '<h3>' + escH(G[g]) + '</h3>') + rows.map(r => setField(r)).join('') + (adv ? '</details>' : '') + '</div>';
+    h += '<div class="x-panel" style="margin-bottom:14px">' + (adv ? '<details><summary><h3 style="display:inline">' + escH(G[g]) + '</h3> <span class="x-sub">Used by the scoring workflow. Leave alone unless the scores look wrong.</span></summary>' : '<h3>' + escH(G[g]) + '</h3>' + (SET_INTRO[g] ? '<div class="sf-h" style="margin-bottom:6px">' + escH(SET_INTRO[g]) + '</div>' : '')) + rows.map(r => setField(r)).join('') + (adv ? '</details>' : '') + '</div>';
   });
   return h;
 }
@@ -5540,6 +5540,55 @@ function setBlockHtml(){
   });
   return h + '</div>';
 }
+/* ----- Senders tab: team members who can send. Source of truth = Senders sheet via n8n (hub-senders) ----- */
+const SND = { rows:null, err:null, busy:false, adding:false };
+async function sndPost(path, body){
+  const res = await fetch(N8N_BASE + path, { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
+  let d = null; try { d = await res.json(); } catch(e){}
+  if(!res.ok || !d || d.ok === false) throw new Error((d && (d.error || d.message)) || ('HTTP ' + res.status));
+  return d;
+}
+async function sndLoad(){
+  try { const d = await sndPost('/hub-senders', {}); SND.rows = d.senders || []; SND.err = null; sndApplyRoster(); }
+  catch(e){ SND.err = e; }
+  if(SET.tab === 'senders') setDraw();
+}
+/* keep the rest of the dashboard (pickers, tables) in step with the sheet: the hardcoded list is only a fallback */
+function sndApplyRoster(){
+  const act = (SND.rows || []).filter(r => String(r.Active).toUpperCase() === 'TRUE');
+  if(!act.length) return;
+  const keep = {}; ROSTER_USERS.forEach(u => { keep[u.toUpperCase()] = u; });
+  const ids = act.map(r => keep[String(r.Sender_ID).toUpperCase()] || String(r.Sender_ID));
+  ROSTER_USERS.splice(0, ROSTER_USERS.length, ...ids);
+  act.forEach((r, i) => { const id = ids[i]; SENDER_BRAND[id] = String(r.Brand).toUpperCase(); SENDER_LABEL[id] = (r.Full_Name || id) + ' (' + (String(r.Brand).toUpperCase() === 'PRO' ? "O'right PRO" : "O'right") + ')'; SENDER_SHORT[id] = r.Full_Name || id; });
+}
+function sndToggle(id, field, val){ sndSave({ Sender_ID:id, [field]: val ? 'TRUE' : 'FALSE' }, field === 'Active' && !val ? 'Deactivate ' + id + '? They disappear from sender pickers and the auto-send planner. Their past emails and leads stay as they are.' : ''); }
+function sndField(id, field, el){ const v = el.value; sndSave({ Sender_ID:id, [field]: field === 'Auto_Daily_Quota' ? Number(v) : v }); }
+async function sndSave(sender, confirmMsg){
+  if(SND.busy) return; if(confirmMsg && !confirm(confirmMsg)) { setDraw(); return; }
+  SND.busy = true;
+  try { await sndPost('/hub-senders-save', { sender }); showToast('Saved'); SND.adding = false; await sndLoad(); }
+  catch(e){ alert('Not saved: ' + e.message); await sndLoad(); }
+  SND.busy = false;
+}
+function sndAddSave(){
+  const g = i => ($x(i).value || '').trim();
+  const full = g('snFull'), first = g('snFirst') || full.split(/\s+/)[0] || '';
+  sndSave({ Sender_ID:(g('snId') || full).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), Full_Name:full, First_Name:first, Brand:g('snBrand'), Reply_To:g('snMail'), Sig_Name:g('snSig') || full, Sig_Title:g('snTitle'), Sig_Mobile:g('snMob'), Active:'TRUE', Auto_Enabled:'FALSE', Auto_Daily_Quota:5 });
+}
+function setTabSenders(){
+  if(SND.err) return xErrBox('senders', '/hub-senders', SND.err) + '<button class="x-btn" onclick="sndLoad()">Try again</button>';
+  if(!SND.rows){ sndLoad(); return '<div class="x-empty">Loading…</div>'; }
+  const brandSel = (id, b) => '<select onchange="sndField(\'' + escH(id) + '\',\'Brand\',this)"><option value="ORIGHT"' + (String(b).toUpperCase() === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (String(b).toUpperCase() === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>";
+  const sw = (id, f, on) => '<label class="sf-sw"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="sndToggle(\'' + escH(id) + '\',\'' + f + '\',this.checked)"><span></span></label>';
+  let h = '<div class="x-panel"><h3>Senders</h3><div class="sf-h">Everyone who can send emails. Turn <b>Active</b> off when someone leaves: they stop receiving auto-send leads and disappear from pickers, but their sent history stays. Brand decides which leads they may email.</div>' +
+    '<table class="x-table"><thead><tr><th>Name</th><th>Brand</th><th>Reply-to email</th><th>Active</th><th>Auto-send</th><th>Auto per day</th></tr></thead><tbody>' +
+    SND.rows.map(r => { const off = String(r.Active).toUpperCase() !== 'TRUE'; return '<tr' + (off ? ' style="opacity:.55"' : '') + '><td><b>' + escH(r.Full_Name) + '</b><div class="sf-h">' + escH(r.Sender_ID) + '</div></td><td>' + brandSel(r.Sender_ID, r.Brand) + '</td><td><input value="' + escH(r.Reply_To) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Reply_To\',this)"></td><td>' + sw(r.Sender_ID, 'Active', !off) + '</td><td>' + sw(r.Sender_ID, 'Auto_Enabled', String(r.Auto_Enabled).toUpperCase() === 'TRUE') + '</td><td><input type="number" min="0" max="50" style="width:70px" value="' + escH(r.Auto_Daily_Quota) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Auto_Daily_Quota\',this)"></td></tr>'; }).join('') + '</tbody></table>';
+  h += SND.adding ? '<div style="margin-top:12px;display:grid;gap:6px;max-width:420px"><b>New sender</b><input id="snFull" placeholder="Full name (e.g. Jane Lee)"><input id="snId" placeholder="ID (optional, letters only, e.g. JANE)"><input id="snFirst" placeholder="First name (optional)"><select id="snBrand"><option value="ORIGHT">O\'right</option><option value="PRO">O\'right PRO</option></select><input id="snMail" placeholder="Reply-to email"><input id="snSig" placeholder="Signature name (optional)"><input id="snTitle" placeholder="Signature title"><input id="snMob" placeholder="Signature mobile"><div><button class="x-btn p" onclick="sndAddSave()">Add sender</button> <button class="x-btn" onclick="SND.adding=false;setDraw()">Cancel</button></div><div class="sf-h">The new person starts with auto-send OFF. Their mailbox must be allowed to send from the mail server (ask IT) before they can send.</div></div>'
+    : '<div style="margin-top:12px"><button class="x-btn p" onclick="SND.adding=true;setDraw()">+ Add sender</button></div>';
+  return h + '</div>';
+}
+
 function setTabSend(){ return setWarnHtml() + setBlockHtml() + setGroupHtml(['send','draft','dash']) + setSaveBar(); }   // 'sig' removed: signatures are set per person in the Senders tab
 function setTabScore(){
   let h = setWarnHtml() + setGroupHtml(['fit','enrich','adv'])   /* 'apify' removed: Apify is no longer used */ + setSaveBar();
@@ -5547,27 +5596,109 @@ function setTabScore(){
   h += '<div class="x-panel" style="margin-top:14px"><h3>Scoring rubrics</h3><div class="x-sub">Each save creates a new version. The highest active version is used. Old scores stay.</div>' + setRubricHtml() + '</div>';
   return h;
 }
+/* ----- explanations shown under each setting: what it is, and what changes when you change it ----- */
+const SET_EXPLAIN = {
+  TEST_MODE:['Safety switch for real sending.','ON: emails can only go to the test addresses below. OFF: real emails go to real leads. Turn it OFF only when you are ready to go live.'],
+  TEST_RECIPIENTS:['Addresses that may receive email while Test mode is ON.','Put your own mailbox here to try the system safely.'],
+  BCC_EMAIL:['A hidden copy of every outgoing email, for example a shared mailbox for archive.','Empty means no copy. Once set, every email sent from the system is copied to it.'],
+  REPLY_TO:['Where a lead\'s reply lands.','Empty means the sender\'s own address. Change it only if replies should go to a shared inbox instead.'],
+  DAILY_SEND_LIMIT:['Hard cap on emails sent in any 24 hours, all senders together.','Lower is safer for your mail reputation. 0 means no cap.'],
+  AUTO_SEND_ENABLED:['Master switch for automatic first emails.','OFF: nothing is sent automatically; manual sending still works.'],
+  AUTO_DAILY_PER_PERSON:['How many automatic first emails each person sends per day.','Higher means faster outreach and more load on each mailbox.'],
+  AUTO_FIT_MIN:['Lowest Fit score that is sent automatically.','Leads below this wait for a person. Together with the next setting it defines the automatic zone.'],
+  AUTO_FIT_MAX:['Highest Fit score that is sent automatically.','Leads above this are held for a person to review before sending, so strong leads get a human check.'],
+  MAX_PER_RUN:['How many due emails the sender picks up each time it runs (every 2 minutes).','Higher is faster but sends in bursts. Lower is gentler.'],
+  FOLLOWUP_GAP_DAYS:['Minimum days between one email and the next follow-up to the same lead.','Longer means less pushy and slower follow-up.'],
+  MAX_EMAILS:['Most emails (first email plus follow-ups) one lead can receive.','After this number the lead is not emailed again.'],
+  CLICK_IGNORE_SECONDS:['Link clicks that happen within this many seconds of sending are ignored.','Mail security scanners open links instantly. Ignoring them keeps the click numbers about real people.'],
+  BOUNCE_OVERRIDE:['Addresses that may be emailed again after they bounced.','Normally a bounced address is never offered again. Add one only if you know the problem is fixed.'],
+  TARGET_MIN:['Shortest email body the writer should produce, in words.','Changes the length of every new draft. Existing drafts stay as they are.'],
+  TARGET_MAX:['Longest email body the writer should produce, in words.','Changes the length of every new draft. Existing drafts stay as they are.'],
+  EMAIL_SUBJECT_MODE:['Which language the subject line uses for bilingual emails.','Local, English only, or both together.'],
+  REQUIRE_BRAND:['Stops the writer from drafting until the lead has a brand.','ON avoids sending a lead the wrong brand\'s message, but leads without a brand wait.'],
+  FIT_MIN:['Lowest Fit score a lead needs to appear in the send queue.','Raise it for fewer, better matched leads. Lower it for more leads with weaker matches.'],
+  STUCK_DAYS:['Days without movement before the dashboard calls a deal stuck.','Only changes the warning on the dashboard, not sending.'],
+  REPLY_DUE_DAYS:['Days a reply may wait before it is flagged overdue.','Only changes the warning on the dashboard, not sending.'],
+  MAX_LEADS_PER_RUN:['How many leads the scorer handles in one run.','Higher finishes scoring sooner but uses more AI cost and more spreadsheet calls per run.'],
+  AUTO_SWITCH:['When the channel check finds a lead in a different channel than listed, move it automatically.','OFF: it is only flagged for a person to review.'],
+  HOLD_UNCLEAR:['When the channel check cannot tell the channel, hold the lead for review.','OFF: the lead continues with its current channel.']
+};
+const SET_INTRO = {
+  send:'Controls when and how fast emails leave the system. Safety settings here protect your mail reputation.',
+  draft:'Controls how the AI writes new drafts.',
+  fit:'Sets how good a lead\'s Fit score must be to move forward.',
+  dash:'Only changes the warnings and labels on the dashboard. Nothing is sent or scored differently.',
+  enrich:'The channel check reads each lead\'s website and decides which channel it belongs to.',
+  adv:'Used by the scoring workflow. Leave alone unless the scores look wrong.'
+};
+function setExplain(r){
+  const e = SET_EXPLAIN[r.k], clean = t => String(t || '').replace(/\s*Needs the [^.]*\./g, '').trim();
+  if(e) return '<div class="sf-h"><b>What it does:</b> ' + escH(e[0]) + '<br><b>If you change it:</b> ' + escH(e[1]) + '</div>' + (r.help && !/^Needs the/.test(r.help) && ['BOUNCE_OVERRIDE','TEST_RECIPIENTS','EMAIL_SUBJECT_MODE'].indexOf(r.k) < 0 ? '<div class="sf-h">' + escH(clean(r.help)) + '</div>' : '');
+  return r.help ? '<div class="sf-h">' + escH(clean(r.help)) + '</div>' : '';
+}
+/* text boxes grow with their content, so nothing needs scrolling */
+function setGrow(root){
+  (root || document).querySelectorAll('#setV11 textarea').forEach(t => {
+    const fit = () => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; };
+    t.style.overflow = 'hidden'; t.style.resize = 'none'; fit();
+    if(!t._ag){ t._ag = 1; t.addEventListener('input', fit); }
+  });
+}
+document.addEventListener('toggle', e => { if(e.target && e.target.tagName === 'DETAILS' && e.target.open) setGrow(e.target); }, true);
+function setBrandSwitch(cur, fn){ return '<div class="fu-pill-row" style="margin-bottom:10px">' + [['ORIGHT', "O'right"], ['PRO', "O'right PRO"]].map(b => '<div class="fu-pill' + (cur === b[0] ? ' active' : '') + '" onclick="' + fn + '(\'' + b[0] + '\')">' + b[1] + '</div>').join('') + '</div>'; }
+function setChBrand(b){ SET.cb = b; setDraw(); }
+function setRBrand(b){ SET.rb = b; setDraw(); }
 function setChannelsHtml(){
-  const C = SET.data.channels || []; if(!C.length) return '<div class="x-empty">No channels found in the Channels tab.</div>';
-  const cur = C.find(c => c.Channel === SET.ch) || C[0]; SET.ch = cur.Channel;
-  return '<div class="fu-pill-row" style="margin-bottom:10px">' + C.map(c => '<div class="fu-pill' + (c.Channel === cur.Channel ? ' active' : '') + '" onclick="SET.ch=\'' + escH(c.Channel) + '\';setDraw()">' + escH(c.Channel) + (c.Active ? '' : ' (off)') + '</div>').join('') + '</div>' +
-    [['Description','Description'],['Target_Company_Types','Target company types'],['Ideal_Business_Profile','Ideal business profile']].map(f => '<label class="sf-lb">' + f[1] + '</label><textarea class="body-textarea" id="chf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
-    '<div class="sf-act"><label class="sf-sw"><input type="checkbox" id="chf_Active" ' + (cur.Active ? 'checked' : '') + '><span></span>Channel active</label><label class="sf-sw"><input type="checkbox" id="chf_Scoring_Enabled" ' + (cur.Scoring_Enabled ? 'checked' : '') + '><span></span>Scoring on</label><button class="x-btn p" onclick="setChannelSave()">Save channel</button></div>';
+  const C = SET.data.channels || [], brand = SET.cb || 'ORIGHT';
+  if(!C.length) return '<div class="x-empty">No channels found in the Channels tab.</div>';
+  const names = []; C.forEach(c => { if(names.indexOf(c.Channel) < 0) names.push(c.Channel); });
+  if(names.indexOf(SET.ch) < 0) SET.ch = names[0];
+  const mine = n => C.find(c => c.Channel === n && c.Brand === brand), base = n => C.find(c => c.Channel === n && c.Brand === 'ORIGHT'), cur = mine(SET.ch), bname = brand === 'PRO' ? "O'right PRO" : "O'right";
+  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the text the AI scorer reads to judge how well a lead fits a channel. <b>If you change it:</b> leads scored from now on get different Fit scores. Old scores stay.<br>Pick the brand first: O\'right and O\'right PRO can have different profiles. A PRO channel without its own profile is scored with the O\'right one.</div>' +
+    setBrandSwitch(brand, 'setChBrand') +
+    '<div class="fu-pill-row" style="margin-bottom:10px">' + names.map(n => { const m = mine(n); return '<div class="fu-pill' + (n === SET.ch ? ' active' : '') + '" onclick="SET.ch=\'' + escH(n) + '\';setDraw()">' + escH(n) + (!m ? ' (uses O\'right)' : (m.Active ? '' : ' (off)')) + '</div>'; }).join('') + '<div class="fu-pill" onclick="setChannelAdd()">+ Add channel</div></div>';
+  if(!cur){
+    const b = base(SET.ch) || {};
+    return h + '<div class="x-note amber"><b>' + escH(SET.ch) + '</b> has no ' + escH(bname) + ' profile yet, so ' + escH(bname) + ' leads are scored with the O\'right profile below. Create a separate one if ' + escH(bname) + ' should be judged differently.</div><button class="x-btn p" onclick="setChannelCreate(\'' + brand + '\')">Create ' + escH(bname) + ' version (copy of O\'right)</button>' +
+      '<div style="opacity:.6;margin-top:12px"><div class="sf-lb">Description (O\'right profile, read only here)</div><div class="sf-d">' + escH(b.Description) + '</div></div>';
+  }
+  return h + [['Description', 'Description', 'One line on what this channel is.'], ['Target_Company_Types', 'Target company types', 'The kinds of companies that belong here. The scorer checks each lead against this list.'], ['Ideal_Business_Profile', 'Ideal business profile', 'What a perfect lead looks like. The more the lead matches, the higher the Fit.']].map(f => '<label class="sf-lb">' + f[1] + '</label><div class="sf-h">' + f[2] + '</div><textarea class="body-textarea" id="chf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
+    '<div class="sf-act"><label class="sf-sw"><input type="checkbox" id="chf_Active" ' + (cur.Active ? 'checked' : '') + '><span></span>Channel active</label><label class="sf-sw"><input type="checkbox" id="chf_Scoring_Enabled" ' + (cur.Scoring_Enabled ? 'checked' : '') + '><span></span>Scoring on</label><button class="x-btn p" onclick="setChannelSave()">Save ' + escH(bname) + ' profile</button></div>' +
+    '<div class="sf-h">Channel active: the channel is used at all. Scoring on: leads in this channel get a Fit score.' + (brand === 'PRO' ? ' (For PRO the on/off switches follow the O\'right row.)' : '') + '</div>';
 }
 async function setChannelSave(){
   const f = { Description:$x('chf_Description').value, Target_Company_Types:$x('chf_Target_Company_Types').value, Ideal_Business_Profile:$x('chf_Ideal_Business_Profile').value, Active:$x('chf_Active').checked ? 'TRUE' : 'FALSE', Scoring_Enabled:$x('chf_Scoring_Enabled').checked ? 'TRUE' : 'FALSE' };
   const note = prompt('Why are you changing this channel? (saved in Change history)', ''); if(note === null) return;
-  try { const r = await setPost({ action:'channel', channel:SET.ch, fields:f, note }); showToast((r.changed || []).length ? 'Channel saved' : 'Nothing changed'); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); }
+  try { const r = await setPost({ action:'channel', channel:SET.ch, brand:SET.cb || 'ORIGHT', fields:f, note }); showToast((r.changed || []).length ? 'Channel saved' : 'Nothing changed'); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); }
 }
+async function setChannelCreate(brand){
+  try { await setPost({ action:'channel', channel:SET.ch, brand, create:true, copy_from:'ORIGHT', fields:{}, note:'Separate profile for ' + brand }); showToast('Created. Now edit it'); await setLoad(); } catch(e){ showToast('Not created: ' + e.message); }
+}
+async function setChannelAdd(){
+  const name = (prompt('Name of the new channel (letters and numbers, e.g. Cruise Lines)', '') || '').trim(); if(!name) return;
+  try { await setPost({ action:'channel', channel:name, brand:'ORIGHT', create:true, fields:{ Active:'FALSE', Scoring_Enabled:'FALSE' }, note:'New channel' }); SET.ch = name; SET.cb = 'ORIGHT'; showToast('Channel added, switched OFF. Fill in the profile, then switch it on'); await setLoad(); } catch(e){ alert('Not added:\n' + e.message); }
+}
+const RUB_HELP = { SYSTEM:'The master instructions the AI scorer always reads first: who it is and how strict to be.', ESG_RUBRIC:'How the ESG (sustainability) score of a lead is judged.', FIT_RUBRIC:'The general rules for the Fit score, used when a channel has no rubric of its own.' };
+function rubHelp(k){ return RUB_HELP[k] || (/^FIT_RUBRIC_/.test(k) ? 'How the Fit score (0-100) is judged for the ' + k.replace('FIT_RUBRIC_', '').replace(/_/g, ' ').toLowerCase() + ' channel.' : 'Scoring instructions.'); }
+function rubEff(){ return (SET.rb || 'ORIGHT') === 'PRO' ? SET.rk + '_PRO' : SET.rk; }
 function setRubricHtml(){
-  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, keys = Object.keys(R).sort(); if(!keys.length) return '<div class="x-empty">No rubrics found in Scoring_Prompts.</div>';
-  if(!R[SET.rk]) SET.rk = keys[0]; const cur = R[SET.rk];
-  return '<select onchange="SET.rk=this.value;setDraw()">' + keys.map(k => '<option' + (k === SET.rk ? ' selected' : '') + '>' + escH(k) + '</option>').join('') + '</select> <span class="x-sub">active version ' + cur.version + ' · ' + cur.text.length + ' characters</span>' +
+  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, keys = Array.from(new Set(Object.keys(R).map(k => k.replace(/_PRO$/, '')))).sort(); if(!keys.length) return '<div class="x-empty">No rubrics found in Scoring_Prompts.</div>';
+  if(keys.indexOf(SET.rk) < 0) SET.rk = keys[0]; const brand = SET.rb || 'ORIGHT', eff = rubEff(), cur = R[eff], bname = brand === 'PRO' ? "O'right PRO" : "O'right";
+  let h = '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the written instructions the AI scorer follows to give the score. <b>If you change it:</b> leads scored from now on are judged differently. Each save is a new version, so you can always go back. A PRO lead uses the PRO version when it exists, otherwise the O\'right one.</div>' + setBrandSwitch(brand, 'setRBrand') +
+    '<select onchange="SET.rk=this.value;setDraw()">' + keys.map(k => '<option value="' + escH(k) + '"' + (k === SET.rk ? ' selected' : '') + '>' + escH(k) + '</option>').join('') + '</select><div class="sf-h">' + escH(rubHelp(SET.rk)) + '</div>';
+  if(!cur){
+    return h + '<div class="x-note amber">There is no ' + escH(bname) + ' version of <b>' + escH(SET.rk) + '</b>. ' + escH(bname) + ' leads are scored with the O\'right one.</div><button class="x-btn p" onclick="setRubricCreatePro()">Create ' + escH(bname) + ' version (copy of O\'right)</button>';
+  }
+  return h + '<div class="sf-d">active version ' + cur.version + ' · ' + cur.text.length + ' characters · ' + escH(bname) + '</div>' +
     '<textarea class="body-textarea" id="rubText" style="min-height:240px;margin-top:8px">' + escH(cur.text) + '</textarea>' +
     '<div class="sf-act"><button class="x-btn p" onclick="setRubricSave()">Save as new version</button>' + (cur.versions.length > 1 ? '<select id="rubVer">' + cur.versions.map(v => '<option value="' + v.version + '">v' + v.version + (v.active ? ' (active)' : '') + ' · ' + v.chars + ' chars</option>').join('') + '</select><button class="x-btn" onclick="setRubricRestore()">Restore this version</button>' : '') + '</div>';
 }
-async function setRubricSave(){ const note = prompt('What did you change and why?', ''); if(note === null) return; try { const r = await setPost({ action:'rubric', key:SET.rk, text:$x('rubText').value, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); } }
-async function setRubricRestore(){ const v = $x('rubVer').value; if(!confirm('Restore v' + v + ' as a new version?')) return; try { const r = await setPost({ action:'rubric', key:SET.rk, from_version:v, note:'Restore v' + v }); showToast(r.version ? 'Restored as v' + r.version : 'Already active'); await setLoad(); } catch(e){ showToast('Not restored: ' + e.message); } }
+async function setRubricCreatePro(){
+  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {}, base = R[SET.rk]; if(!base) return;
+  try { await setPost({ action:'rubric', key:SET.rk + '_PRO', text:base.text, create:true, note:'PRO version started as a copy of the O\'right one' }); showToast('Created. Now edit it'); await setLoad(); } catch(e){ alert('Not created:\n' + e.message); }
+}
+async function setRubricSave(){ const note = prompt('What did you change and why?', ''); if(note === null) return; try { const r = await setPost({ action:'rubric', key:rubEff(), text:$x('rubText').value, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); } }
+async function setRubricRestore(){ const v = $x('rubVer').value; if(!confirm('Restore v' + v + ' as a new version?')) return; try { const r = await setPost({ action:'rubric', key:rubEff(), from_version:v, note:'Restore v' + v }); showToast(r.version ? 'Restored as v' + r.version : 'Already active'); await setLoad(); } catch(e){ showToast('Not restored: ' + e.message); } }
 /* ----- tab: prompts (Prompt Manager) ----- */
 const PK_NAMES = { EMAIL_PROMPT:'Main email prompt', BRAND_ORIGHT:"Brand voice: O'right", BRAND_PRO:"Brand voice: O'right PRO", VERIFIED_FACTS:"Verified facts: O'right", VERIFIED_FACTS_PRO:"Verified facts: O'right PRO", OFFER:"Offer: O'right", OFFER_PRO:"Offer: O'right PRO" };
 const PK_HELP = { EMAIL_PROMPT:'The base instructions every email follows. Brand and language layers are added on top.', BRAND_ORIGHT:"Added when the lead's brand is O'right.", BRAND_PRO:"Added when the lead's brand is O'right PRO.", VERIFIED_FACTS:"The only facts the writer may state about O'right. Anything not here is flagged.", VERIFIED_FACTS_PRO:"The only facts the writer may state about O'right PRO. Take them from the PRO green book, do not guess.", OFFER:"What O'right offers a first-time partner.", OFFER_PRO:"What O'right PRO offers a first-time partner." };
@@ -5657,8 +5788,8 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ send:setTabSend, score:setTabScore, prompts:setTabPrompts, status:setTabStatus, hist:setTabHist }[SET.tab])();
-  setBarDraw();
+    ({ send:setTabSend, senders:setTabSenders, score:setTabScore, prompts:setTabPrompts, status:setTabStatus, hist:setTabHist }[SET.tab])();
+  setBarDraw(); setGrow(box);
 }
 
 /* ---------- PIPELINE LAYER 4: what works (reads /hub-insights) ---------- */
