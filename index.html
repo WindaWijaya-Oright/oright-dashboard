@@ -902,6 +902,36 @@ tr.row.br-p td:first-child{box-shadow:inset 4px 0 0 #0D312F;}
 .dbm-r b{font-variant-numeric:tabular-nums}
 .dbm-more{font-size:12px;color:var(--ink-faint)}
 @media(max-width:1000px){.dbm-grid{grid-template-columns:1fr}}
+
+/* lead supply page */
+.sp-upd{font-size:12px;color:var(--ink-faint)}
+.sp-now{display:flex;gap:12px;align-items:center;padding:14px 18px;border-radius:14px;margin-bottom:14px;background:var(--g1);font-size:14px;color:var(--ink)}
+.sp-now.warn{background:#FBF1DC}.sp-now b{font-weight:600}
+.sp-dot{width:10px;height:10px;border-radius:50%;background:#3F9E6A;flex:none;box-shadow:0 0 0 0 rgba(63,158,106,.5);animation:spPulse 2s infinite}
+.sp-now.warn .sp-dot{background:#E8A317;animation:none}
+@keyframes spPulse{0%{box-shadow:0 0 0 0 rgba(63,158,106,.5)}70%{box-shadow:0 0 0 9px rgba(63,158,106,0)}100%{box-shadow:0 0 0 0 rgba(63,158,106,0)}}
+.sp-sec{margin-bottom:14px}.sp-sec h3{margin:0 0 4px}.sp-sub{font-size:12.5px;color:var(--ink-faint);margin-bottom:12px}
+.sp-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sp-st{border:1px solid var(--border);border-radius:14px;padding:14px 16px;background:#fff}
+.sp-st h4{margin:0 0 2px;font-size:13px;font-weight:600}.sp-st .what{font-size:11.5px;color:var(--ink-faint);margin-bottom:10px;min-height:30px}
+.sp-st .st{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;margin-bottom:10px}
+.sp-st .st.run{background:#E3F1E8;color:#1F6B45}.sp-st .st.idle{background:#EEF0EA;color:#6b7567}.sp-st .st.bad{background:#FBE7E3;color:#A33A2A}
+.sp-kv{display:flex;justify-content:space-between;font-size:12.5px;padding:3px 0;border-top:1px solid #F0F2EB}.sp-kv b{font-variant-numeric:tabular-nums}.sp-kv.bad b{color:#A33A2A}
+.sp-src{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(4,minmax(0,.7fr));gap:8px;align-items:center;padding:10px 0;border-top:1px solid #F0F2EB;font-size:13px}
+.sp-src.hd{border-top:0;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--ink-faint);padding-top:0}
+.sp-src .nm{display:flex;align-items:center;gap:8px;font-weight:600}.sp-src i.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.sp-src .num{font-variant-numeric:tabular-nums}.sp-src .quiet{color:#A66B00}.sp-src .live{color:#1F6B45}
+.sp-bars{display:flex;align-items:flex-end;gap:8px;height:140px;margin-top:6px}
+.sp-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;min-width:0}
+.sp-bar .stack{display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;overflow:hidden}
+.sp-bar .tot{font-size:11px;text-align:center;color:var(--ink-soft);margin-bottom:3px;font-variant-numeric:tabular-nums}
+.sp-bar .d{font-size:10.5px;text-align:center;color:var(--ink-faint);margin-top:5px}
+.sp-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-soft);margin-top:10px}.sp-leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px}
+.sp-att{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #F0F2EB;font-size:13px}.sp-att:first-of-type{border-top:0}.sp-att small{display:block;color:var(--ink-faint);font-size:12px;margin-top:2px}.sp-att b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.sp-tbl th{text-align:left;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--ink-faint);padding:6px 8px;font-weight:600}.sp-tbl td{padding:8px;border-top:1px solid #F0F2EB;vertical-align:top}
+.sp-tbl .ok{color:#1F6B45}.sp-tbl .err{color:#A33A2A;font-weight:600}.sp-tbl .run{color:#1D6FA8;font-weight:600}
+.sp-note{font-size:12px;color:var(--ink-faint);margin-top:10px;line-height:1.5}
+@media(max-width:1100px){.sp-stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1100px){.db-hero,.db-mapwrap{grid-template-columns:1fr;} .tg{border-left:0; padding-left:0; border-top:1px solid var(--border); padding-top:16px;} .db-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* pipeline */
@@ -1308,6 +1338,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
     <div class="nav">
       <div class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')"><span data-i18n="nav_dashboard">Dashboard</span></div>
       <div class="nav-item" data-page="upload" onclick="showPage('upload')"><span>Add Leads</span></div>
+      <div class="nav-item" data-page="supply" onclick="showPage('supply')"><span>Lead supply</span> <span class="cnt" id="navSupplyDot" style="display:none">!</span></div>
       <div class="nav-item" data-page="leads" onclick="showPage('leads')" style="gap:6px; padding-right:8px;"><span data-i18n="nav_leads">Leads &amp; Companies</span></div>
       <div class="nav-item" data-page="pipeline" onclick="showPage('pipeline')"><span data-i18n="nav_pipeline">Pipeline</span></div>
       <div class="nav-label"><span data-i18n="nav_comm">COMMUNICATION</span></div>
@@ -1395,9 +1426,10 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
       <!-- 1b. OSM FINDER (Salon / Retail) -->
       <section class="af-card" id="osmBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Find leads on OpenStreetMap <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
+        <h3 style="margin:0 0 4px;font-size:15px">Find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
         <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick one country. Each run releases up to the number you set (best first: own website, several branches, email on file). Run again for the next batch, or pick another country. Shops with only Instagram are saved for later and are not released yet. Salon = hair salons (O'right PRO). Retail = department stores, cosmetics, perfume and drugstores (O'right).</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="osmSrc" class="ld-input" title="Map source. More sources can be added here later." aria-label="Map source"><option value="osm">Map source: OpenStreetMap</option></select>
           <select id="osmT" class="ld-input" onchange="document.getElementById('osmBrandTag').textContent=this.value==='Retail'?'O\'right':'O\'right PRO';document.getElementById('osmGo').textContent=this.value==='Retail'?'Find retail stores':'Find salons'"><option value="Salon">Salons (PRO)</option><option value="Retail">Retail &amp; department stores (O'right)</option></select>
           <input id="osmC" class="ld-input" list="fnCountries" placeholder="Country (e.g. Australia or AU)" maxlength="60" style="flex:1;min-width:190px">
           <input id="osmN" class="ld-input" type="number" min="1" max="500" value="200" style="width:90px" aria-label="How many leads">
@@ -1523,6 +1555,17 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
     <!-- ============ PAGE : PIPELINE (deal stage, distinct from Outreach Hub) ============ -->
         <!-- ============ PAGE : PIPELINE (v4) ============ -->
+    <div class="page" id="page-supply">
+      <div class="topbar">
+        <div>
+          <h1>Lead supply</h1>
+          <p class="desc">What is happening in the system right now: where new leads come from, and where every lead is in the process.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="sp-upd" id="spUpd"></span><button class="btn-secondary" style="flex:none" onclick="supplyLoad(true)">Refresh</button></div>
+      </div>
+      <div id="spBody"><div class="x-empty">Loading…</div></div>
+    </div>
+
     <div class="page" id="page-pipeline">
       <div class="topbar">
         <div>
@@ -1987,6 +2030,7 @@ function showPage(name){
   if(name==='outreach') hubLoad();
   if(name==='leads') loadLeads();
   if(name==='upload'){ upResume(); upFillSources(); osmResume(); }
+  if(name==='supply') supplyOpen(); else supplyClose();
   if(name==='executive') loadTeamOverview();
   if(name==='pipeline') pipeLoad();
   if(name==='market') loadMarketNews();
@@ -3518,7 +3562,7 @@ const OSM_ISO = {'Argentina':'AR','Australia':'AU','Austria':'AT','Bahrain':'BH'
 const OSM = { id:null, poll:null, tick:null, t0:0, run:null, follow:false, busy:false, misses:0, info:null };
 const OSM_LS = 'oright_osm_run';
 const OSM_STAGES = [
-  ['Search OpenStreetMap', 'Pulling every salon that lists a website or Instagram in this country. Usually 1-5 minutes; big countries take longer.'],
+  ['Search the map', 'Pulling every salon that lists a website or Instagram in this country. Usually 1-5 minutes; big countries take longer.'],
   ['Save the names', 'Grouping branches by website and saving every salon (name, website, city) to the OSM_Candidates sheet'],
   ['Send to the upload inbox', 'The best leads go to the inbox, then follow the normal steps below (clean, verify, enrich, score, contacts)']
 ];
@@ -3577,7 +3621,7 @@ function osmRender(){
     if(r && n === 1 && r.found) chips = 'Found ' + r.found.toLocaleString() + ' places with a website or Instagram';
     if(r && n === 2 && r.groups) chips = r.groups.toLocaleString() + ' businesses (branches merged) · ' + r.new_candidates.toLocaleString() + ' new to us';
     if(r && n === 3 && (r.released || done)) chips = r.released + ' leads sent' + (r.social_only ? ' · ' + r.social_only + ' Instagram-only saved for later' : '') + (r.left_new ? ' · ' + r.left_new + ' more waiting for the next run' : '');
-    if(r && n === 1 && !r.found && state === 'running' && !r.age_sec && r.status === 'Searching') chips = 'Waiting for OpenStreetMap to answer';
+    if(r && n === 1 && !r.found && state === 'running' && !r.age_sec && r.status === 'Searching') chips = 'Waiting for the map server to answer';
     const icon = state === 'stuck' ? '!' : '<span>' + n + '</span>';
     const bar = state === 'done' ? 100 : 0;
     rows += '<div class="stg ' + state + '"><div class="ic">' + icon + '</div><div><div class="nm">' + s[0] + '<span class="st">' + label + '</span></div><div class="ds">' + s[1] + '</div></div><div><div class="bar"><i class="' + (state === 'running' ? 'ind' : '') + '" style="width:' + bar + '%"></i></div>' + (chips ? '<div class="chips">' + escH(chips) + '</div>' : '') + '</div><div class="cnt"></div></div>';
@@ -3605,7 +3649,7 @@ function osmRender(){
   } else {
     const lim = r.status === 'Searching' ? 600 : 300;
     if(r.age_sec != null && r.age_sec > lim) note = '<div class="up-note warn">No update for ' + Math.round(r.age_sec / 60) + ' minutes. It probably stopped. Open n8n, Executions, OSM_Salon_Scraper to see the error. ' + (OSM.poll ? 'This page keeps checking.' : 'Automatic checking has stopped; press Hide to clear this panel.') + '</div>';
-    else if(r.status === 'Searching') note = '<div class="up-note info">OpenStreetMap answers when it is ready. Keep this page open or come back later: the result is kept in History below.</div>';
+    else if(r.status === 'Searching') note = '<div class="up-note info">The map server answers when it is ready. Keep this page open or come back later: the result is kept in History below.</div>';
   }
   el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-weight:700;font-size:14px">' + escH(title) + '</div><div style="font-size:11.5px;color:var(--ink-faint)">Run ' + escH(OSM.id) + (OSM.poll ? ' · updates on its own' : ' · not checking') + ' · panel v2.2</div></div><button class="btn-secondary" style="flex:none;padding:6px 12px;font-size:12px" onclick="osmStop(true)">Hide</button></div>' + live + rows + note +
     (done && r.batch && r.released > 0 ? '<div class="up-actions"><button class="btn-secondary" style="padding:8px 14px;font-size:12px" onclick="osmOpenBatch(\'' + escH(r.batch) + '\')">Show pipeline progress</button></div>' : '');
@@ -6414,6 +6458,142 @@ function dbMapDraw(){
     '<button type="button" class="db-link" onclick="showPage(\'market\'); showMiTab(\'map\')">Open full map</button>';
 }
 function dbMapMode(m){ OPS.dbMode = m; const p = $x('dbmPills'); if(p) p.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + m + "'") >= 0)); dbMapDraw(); }
+
+/* ---------------- LEAD SUPPLY (what is running right now, all sources) ---------------- */
+const SP = { timer:null, leads:[], runs:[], ops:null, opsErr:null, err:null, at:null, busy:false };
+const SP_SRC = [['osm','OSM drip','#5E9A3F'],['reg','Business registry drip','#1D6FA8'],['regnw','Registry drip, no website','#8FB8D6'],['osmman','OSM, released by hand','#B9D39A'],['dist','Brand distributor pages','#7B5EA7'],['upload','Uploads and manual','#E8A317'],['other','Other sources','#A0A99B']];
+function spSrcOf(l){
+  const b = String(l.Upload_Batch || ''), s = String(l.Source || '');
+  if(/-OSM-DRIP/i.test(b)) return 'osm';
+  if(/-REG-DRIP-NW/i.test(b)) return 'regnw';
+  if(/-REG-DRIP/i.test(b)) return 'reg';
+  if(/-DIST/i.test(b) || /brand.?distributor/i.test(s)) return 'dist';
+  if(/^UP-\d{8}-\d{4}-OSM/i.test(b)) return 'osmman';
+  if(/^UP-/i.test(b)) return 'upload';
+  if(/^OSM$/i.test(s)) return 'osm';
+  if(/registry/i.test(s)) return 'reg';
+  return 'other';
+}
+function spTs(v){ const t = String(v || '').trim(); if(!t) return NaN; const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?::(\d{2}))?/.exec(t); if(m) return Date.parse(m[1] + 'T' + m[2] + ':' + (m[3] || '00') + '+08:00'); return Date.parse(t); }
+function spAgo(ms){ if(!isFinite(ms)) return 'never'; const m = Math.round(ms / 60000); if(m < 1) return 'just now'; if(m < 60) return m + ' min ago'; const h = Math.floor(m / 60); if(h < 24) return h + ' h ' + (m % 60) + ' min ago'; return Math.floor(h / 24) + ' days ago'; }
+function spDay(ms){ return new Date(ms + 8 * 3600000).toISOString().slice(0, 10); }
+function supplyOpen(){ supplyLoad(false); supplyClose(); SP.timer = setInterval(() => supplyLoad(false), 30000); }
+function supplyClose(){ if(SP.timer){ clearInterval(SP.timer); SP.timer = null; } }
+async function supplyLoad(force){
+  if(SP.busy) return; SP.busy = true;
+  try {
+    const [a, b, c] = await Promise.allSettled([n8nGet('/pool-leads'), n8nGet('/osm-status'), n8nGet('/ops-status')]);
+    if(c.status === 'fulfilled'){ SP.ops = c.value; SP.opsErr = null; } else SP.opsErr = (c.reason && c.reason.message) || 'Could not read the switches';
+    if(a.status === 'fulfilled'){ SP.leads = a.value.leads || []; poolLeads = SP.leads; SP.err = null; } else SP.err = (a.reason && a.reason.message) || 'Could not read the lead pool';
+    if(b.status === 'fulfilled') SP.runs = b.value.runs || []; 
+    SP.at = new Date();
+  } catch(e){ SP.err = e.message; }
+  SP.busy = false; supplyDraw();
+}
+function supplyDraw(){
+  const body = $x('spBody'); if(!body) return;
+  if(!SP.leads.length){ body.innerHTML = SP.err ? '<div class="x-err">' + escH(SP.err) + '</div>' : '<div class="x-empty">No leads yet.</div>'; return; }
+  const L = SP.leads, now = Date.now(), today = spDay(now), srcs = {};
+  SP_SRC.forEach(s => { srcs[s[0]] = { today:0, yest:0, d7:0, last:NaN, byDay:{} }; });
+  const yday = spDay(now - 86400000);
+  L.forEach(l => {
+    const k = spSrcOf(l), o = srcs[k], t = spTs(l.Uploaded_At); let day = isFinite(t) ? spDay(t) : '';
+    if(!day){ const m = /^UP-(\d{4})(\d{2})(\d{2})/.exec(String(l.Upload_Batch || '')); if(m) day = m[1] + '-' + m[2] + '-' + m[3]; }
+    if(day){ o.byDay[day] = (o.byDay[day] || 0) + 1; if(day === today) o.today++; if(day === yday) o.yest++; if(now - Date.parse(day + 'T12:00:00+08:00') <= 7.5 * 86400000 && day !== today) o.d7++; }
+    if(isFinite(t) && (isNaN(o.last) || t > o.last)) o.last = t;
+  });
+  const cnt = (f) => L.filter(f).length, ver = l => l.Data_Status === 'Verified';
+  const st = {
+    verifyRun: cnt(l => l.Data_Status === 'Verifying'), verifyWait: cnt(l => l.Data_Status === 'Need_Search'), verifyBad: cnt(l => l.Data_Status === 'Judge_Parse_Error'), review: cnt(l => l.Data_Status === 'Needs_Review'),
+    enRun: cnt(l => l.Enrich_Status === 'Enriching'), enWait: cnt(l => ver(l) && !l.Enrich_Status), enBad: cnt(l => l.Enrich_Status === 'Enrich_Failed'), enDone: cnt(l => l.Enrich_Status === 'Enriched'),
+    scWait: cnt(l => l.Enrich_Status === 'Enriched' && !l.Score_Status), scDone: cnt(l => l.Score_Status === 'Scored'), scInsuf: cnt(l => l.Score_Status === 'Insufficient_Data'),
+    apRun: cnt(l => l.Apify_Status === 'Apify_Running'), apWait: cnt(l => ver(l) && l.Website && !l.Apify_Status), apBad: cnt(l => l.Apify_Status === 'Apify_Failed'), apNone: cnt(l => l.Apify_Status === 'Apify_NoEmail'), apDone: cnt(l => l.Apify_Status === 'Apify_Done')
+  };
+  const run = (running, bad) => running > 0 ? ['run', 'Working now'] : (bad > 0 ? ['bad', 'Needs attention'] : ['idle', 'Idle']);
+  const card = (t, what, s, rows) => '<div class="sp-st"><h4>' + t + '</h4><div class="what">' + what + '</div><span class="st ' + s[0] + '">' + s[1] + '</span>' + rows.map(r => '<div class="sp-kv' + (r[2] ? ' bad' : '') + '"><span>' + r[0] + '</span><b>' + opNum(r[1]) + '</b></div>').join('') + '</div>';
+  const sv = run(st.verifyRun, st.verifyBad), se = run(st.enRun, st.enBad), ss = run(0, 0), sa = run(st.apRun, st.apBad);
+  const stages = '<div class="sp-stages">' +
+    card('1. Verification', 'AI checks that the company really matches its website.', sv, [['Checking now', st.verifyRun], ['Waiting to be checked', st.verifyWait], ['Needs a human decision', st.review], ['AI could not read the result', st.verifyBad, st.verifyBad > 0]]) +
+    card('2. Enrichment', 'Business information gathered from the web (verified leads only).', se, [['Gathering now', st.enRun], ['Waiting', st.enWait], ['Done', st.enDone], ['Failed', st.enBad, st.enBad > 0]]) +
+    card('3. Scoring', 'Fit and ESG scores for enriched leads.', st.scWait > 0 ? ['run', 'Waiting leads'] : ss, [['Waiting to be scored', st.scWait], ['Scored', st.scDone], ['Not enough data to score', st.scInsuf]]) +
+    card('4. Contacts', 'Emails and people found from the website.', sa, [['Searching now', st.apRun], ['Waiting', st.apWait], ['Found', st.apDone], ['Nothing found (kept)', st.apNone], ['Failed', st.apBad, st.apBad > 0]]) + '</div>';
+  /* headline sentence: only what the data proves */
+  const act = SP_SRC.map(s => [s, srcs[s[0]]]).filter(x => x[1].today > 0);
+  const lastAny = Math.max.apply(null, SP_SRC.map(s => srcs[s[0]].last).filter(isFinite).concat([0]));
+  const working = [];
+  if(st.verifyRun) working.push(opPl(st.verifyRun, 'lead') + ' being verified'); if(st.enRun) working.push(opPl(st.enRun, 'lead') + ' being enriched'); if(st.apRun) working.push(opPl(st.apRun, 'lead') + ' in the contact search');
+  const todayTot = act.reduce((a, x) => a + x[1].today, 0), quiet = lastAny && (now - lastAny) > 90 * 60000;
+  const head = '<div class="sp-now' + (quiet ? ' warn' : '') + '"><span class="sp-dot"></span><div><b>' + (todayTot ? opPl(todayTot, 'new lead') + ' arrived today' : 'No new leads arrived today yet') + '.</b> Last one ' + spAgo(now - lastAny) + (quiet ? ' (more than 90 minutes ago, check that the sources are switched on)' : '') + '. ' + (working.length ? 'Right now: ' + working.join(', ') + '.' : 'No lead is being processed at this moment.') + '</div></div>';
+
+  /* switches and stock (from /ops-status) */
+  let swHtml = '';
+  if(SP.ops && SP.ops.config){
+    const C = SP.ops.config, on = v => /^true$/i.test(String(v || '')), onoff = v => '<b class="' + (on(v) ? 'live' : 'quiet') + '">' + (on(v) ? 'ON' : 'OFF') + '</b>';
+    const kv = (k, v) => '<div class="sp-kv"><span>' + k + '</span><span>' + v + '</span></div>';
+    const lastScr = C.OSM_AUTO_SCRAPE_LAST_AT ? spAgo(now - Date.parse(C.OSM_AUTO_SCRAPE_LAST_AT)) : 'never';
+    const nextScr = (C.OSM_AUTO_SCRAPE_LAST_AT && Number(C.OSM_AUTO_SCRAPE_MIN_HOURS)) ? new Date(Date.parse(C.OSM_AUTO_SCRAPE_LAST_AT) + Number(C.OSM_AUTO_SCRAPE_MIN_HOURS) * 3600000) : null;
+    const rst = SP.ops.reg_state || {}, osmToday = srcs.osm.today, regToday = srcs.reg.today + srcs.regnw.today;
+    const stock = String(C.OSM_STOCK_BY_CHANNEL || '').split('|').map(x => x.trim()).filter(Boolean);
+    swHtml = '<div class="x-panel sp-sec"><h3>Switches and stock</h3><div class="sp-sub">The current settings of every source, read live. Change them in Settings.</div><div class="sp-stages" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
+      '<div class="sp-st"><h4>OSM map drip</h4><div class="what">Releases a few scraped businesses as leads, all day.</div>' + kv('Release', onoff(C.OSM_DRIP_ENABLED)) + kv('Target per day', opNum(Number(C.OSM_DRIP_PER_DAY) || 0)) + kv('Entered the pool today', '<b>' + opNum(osmToday) + '</b>') + kv('Split by channel', escH(C.OSM_DRIP_SHARES || '—')) + kv('Stock left', stock.length ? stock.map(escH).join('<br>') : '—') + '</div>' +
+      '<div class="sp-st"><h4>OSM scraper</h4><div class="what">Fills the stock of candidate businesses.</div>' + kv('Auto scrape', onoff(C.OSM_AUTO_SCRAPE)) + kv('Mode', escH(C.OSM_AUTO_SCRAPE_MODE || '—')) + kv('At least every', (C.OSM_AUTO_SCRAPE_MIN_HOURS ? (Math.ceil(Number(C.OSM_AUTO_SCRAPE_MIN_HOURS) * 10) / 10) + ' h' : '—')) + kv('Last scrape', lastScr + (C.OSM_AUTO_SCRAPE_LAST_PAIR ? '<br>' + escH(C.OSM_AUTO_SCRAPE_LAST_PAIR) : '')) + kv('Earliest next', nextScr ? (nextScr.getTime() <= now ? 'on the next hourly check' : nextScr.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })) : '—') + '</div>' +
+      '<div class="sp-st"><h4>Business registry drip</h4><div class="what">Releases rows from the downloaded registry file.</div>' + kv('Release', onoff(C.REG_DRIP_ENABLED)) + kv('Countries', escH(C.REG_DRIP_COUNTRIES || '—')) + kv('Target per day', opNum(Number(C.REG_DRIP_PER_DAY) || 0)) + kv('Released today', '<b>' + opNum(rst.released_today) + '</b> of ' + opNum(Number(C.REG_DRIP_PER_DAY) || 0)) + kv('Entered the pool today', '<b>' + opNum(regToday) + '</b>') + kv('Rows without a website', escH(C.REG_NOWEB_SHARE || '0') + '% of releases') + '</div></div>' +
+      '<div class="sp-note">Auto-send: ' + onoff(C.AUTO_SEND_ENABLED) + ', test mode ' + onoff(C.TEST_MODE) + ', Fit ' + escH(C.AUTO_FIT_MIN || '?') + ' to ' + escH(C.AUTO_FIT_MAX || '?') + ', ' + escH(C.AUTO_DAILY_PER_PERSON || '?') + ' emails per person per day. Email address check: ' + escH(C.VERIFY_EMAIL || '—') + '.</div></div>';
+  } else if(SP.opsErr){ swHtml = '<div class="x-note amber">The switches and stock could not be read (' + escH(SP.opsErr) + ').</div>'; }
+
+  /* candidate stock (all map sources) + scrape queue */
+  let stockHtml = '';
+  if(SP.ops && SP.ops.config){
+    const C = SP.ops.config; let sj = {}; try { sj = JSON.parse(C.OSM_STOCK_JSON || '{}'); } catch(e){}
+    const rowsS = Object.keys(sj).filter(k => k !== '_t').map(k => { const p = k.split('|'); return { src:'Map scraper', iso:p[0], ch:p[1] || '', n:Number(sj[k]) || 0 }; }).sort((a, b) => b.n - a.n);
+    const perDay = Number(C.OSM_DRIP_PER_DAY) || 0, sh = {}; String(C.OSM_DRIP_SHARES || '').split(',').forEach(x => { const m = x.split(':'); if(m[0]) sh[m[0].trim()] = Number(m[1]) || 0; });
+    const shT = Object.keys(sh).reduce((a, k) => a + sh[k], 0) || 1, byCh = {}; rowsS.forEach(r => { byCh[r.ch] = (byCh[r.ch] || 0) + r.n; });
+    const chRows = Object.keys(byCh).map(ch => { const tgt = perDay * ((sh[ch] || 0) / shT), d = tgt > 0 ? byCh[ch] / tgt : null; return '<div class="sp-kv"><span>' + escH(ch) + '</span><span><b>' + opNum(byCh[ch]) + '</b> ready' + (d != null ? ' · about ' + (d < 1 ? 'less than 1 day' : d.toFixed(1) + ' days') + ' at ' + Math.round(tgt) + ' per day' : '') + '</span></div>'; }).join('');
+    const q = String(C.OSM_SCRAPE_QUEUE || '').split(',').map(x => x.trim()).filter(Boolean);
+    const stT = rowsS.length ? rowsS.slice(0, 8).map(r => '<tr><td>' + escH(r.iso) + '</td><td>' + escH(r.ch) + '</td><td>' + opNum(r.n) + '</td></tr>').join('') : '<tr><td colspan="3">Nothing ready to release.</td></tr>';
+    stockHtml = '<div class="x-panel sp-sec"><h3>Candidates waiting</h3><div class="sp-sub">Businesses found by the scrapers that are ready to be released as leads. "Ready" means: has a website, is not a booking or directory site, passes the minimum pre-score and was not released before.</div><div class="sp-stages" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="sp-st"><h4>Map scraper (OpenStreetMap)</h4><div class="what">Ready to release, by channel.</div>' + (chRows || '<div class="x-empty">Empty.</div>') + '<table class="sp-tbl" style="margin-top:8px"><thead><tr><th>Country</th><th>Channel</th><th>Ready</th></tr></thead><tbody>' + stT + '</tbody></table></div>' +
+      '<div class="sp-st"><h4>Waiting to be scraped</h4><div class="what">Country and channel pairs the scraper will visit next, one every few hours.</div>' + (q.length ? '<div class="sp-kv"><span>Pairs in the queue</span><b>' + q.length + '</b></div><div style="font-size:12.5px;margin-top:8px;line-height:1.7">' + q.map(x => '<span style="display:inline-block;background:var(--g1);border-radius:99px;padding:1px 9px;margin:0 4px 4px 0">' + escH(x.replace(':', ' ')) + '</span>').join('') + '</div>' : '<div class="x-empty">The queue is empty.</div>') + '</div></div><div class="sp-note">More sources (other map services, brand distributor pages, registry files) will appear here as their own cards once connected.</div></div>';
+  }
+  /* what every background workflow is doing (from the n8n execution log) */
+  let wfHtml = '';
+  if(SP.ops && SP.ops.api_ok){
+    const W = (SP.ops.workflows || []).slice(), ew = SP.ops.exec_window || {};
+    const failing = o => o.err_n > 0 && (!o.last_ok || o.last_err > o.last_ok), recovered = o => o.err_n > 0 && !failing(o);
+    const ago = iso => iso ? spAgo(now - Date.parse(iso)) : '<span style="color:var(--ink-faint)">not in recent runs</span>';
+    W.sort((a, b) => (b.running - a.running) || (failing(b) - failing(a)) || (b.err_n - a.err_n) || String(a.name).localeCompare(String(b.name)));
+    const nRun = W.filter(o => o.running).length, nFail = W.filter(failing).length, nRec = W.filter(recovered).length;
+    const tr = o => '<tr><td>' + escH(o.name) + '</td><td>' + (o.active === false ? 'Off' : 'On') + '</td><td class="' + (o.running ? 'run' : '') + '">' + (o.running ? 'Running now' : 'Idle') + '</td><td>' + ago(o.last_ok) + '</td><td class="' + (failing(o) ? 'err' : '') + '">' + (o.err_n ? ago(o.last_err) + ' <span style="color:var(--ink-faint);font-weight:400">(' + o.err_n + ' errors)</span>' : '<span style="color:var(--ink-faint)">none</span>') + '</td></tr>';
+    const head2 = '<thead><tr><th>Workflow</th><th>Switch</th><th>Now</th><th>Last success</th><th>Last error</th></tr></thead>';
+    const probs = W.filter(o => failing(o) || recovered(o) || o.running);
+    wfHtml = '<div class="x-panel sp-sec"><h3>Background workflows</h3><div class="sp-sub">' + opPl(W.length, 'workflow') + ' · ' + nRun + ' running now · ' + nFail + ' failing at the moment · ' + nRec + ' had errors but ran fine afterwards. Based on the last ' + (ew.ok_n || 0) + ' successful and ' + (ew.err_n || 0) + ' failed runs the server kept (successes go back to ' + (ew.ok_oldest ? escH(twLabel('TW' + new Date(Date.parse(ew.ok_oldest) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' '))) : '—') + ', errors to ' + (ew.err_oldest ? escH(twLabel('TW' + new Date(Date.parse(ew.err_oldest) + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' '))) : '—') + ').</div>' +
+      (probs.length ? '<table class="sp-tbl">' + head2 + '<tbody>' + probs.map(tr).join('') + '</tbody></table>' : '<div class="x-empty">No errors in the recent runs.</div>') +
+      '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--ink-soft)">Show all workflows</summary><table class="sp-tbl">' + head2 + '<tbody>' + W.map(tr).join('') + '</tbody></table></details></div>';
+  } else if(SP.ops && !SP.ops.api_ok){ wfHtml = '<div class="x-note amber">The workflow run history could not be read from n8n.</div>'; }
+  /* sources table */
+  const rows = SP_SRC.map(s => { const o = srcs[s[0]]; const any = o.today + o.yest + o.d7 > 0 || isFinite(o.last); if(!any) return ''; const q = isFinite(o.last) && (now - o.last) > 90 * 60000;
+    return '<div class="sp-src"><span class="nm"><i class="sw" style="background:' + s[2] + '"></i>' + s[1] + '</span><span class="num"><b>' + opNum(o.today) + '</b> today</span><span class="num">' + opNum(o.yest) + ' yesterday</span><span class="num">' + (o.d7 / 7).toFixed(0) + ' / day (7d)</span><span class="' + (q ? 'quiet' : 'live') + '">' + (isFinite(o.last) ? spAgo(now - o.last) : 'never') + '</span></div>'; }).join('');
+  const srcTbl = '<div class="x-panel sp-sec"><h3>Where new leads come from</h3><div class="sp-sub">Counted when a lead enters the pool (after cleaning and duplicate check). Leads rejected as duplicates are not counted.</div><div class="sp-src hd"><span>Source</span><span>Today</span><span>Yesterday</span><span>Average</span><span>Last lead</span></div>' + rows + '</div>';
+  /* 14 days bars */
+  const days = []; for(let i = 13; i >= 0; i--) days.push(spDay(now - i * 86400000));
+  const tot = d => SP_SRC.reduce((a, s) => a + (srcs[s[0]].byDay[d] || 0), 0), mx = Math.max.apply(null, days.map(tot).concat([1]));
+  const bars = days.map(d => '<div class="sp-bar"><div class="tot">' + (tot(d) || '') + '</div><div class="stack" style="height:' + Math.round(tot(d) / mx * 100) + '%">' + SP_SRC.map(s => { const v = srcs[s[0]].byDay[d] || 0; return v ? '<div title="' + s[1] + ': ' + v + '" style="height:' + (v / tot(d) * 100) + '%;background:' + s[2] + '"></div>' : ''; }).join('') + '</div><div class="d">' + d.slice(8) + '</div></div>').join('');
+  const hist = '<div class="x-panel sp-sec"><h3>New leads per day</h3><div class="sp-sub">Last 14 days, by source. Bars have a number so a quiet day is visible, not guessed.</div><div class="sp-bars">' + bars + '</div><div class="sp-leg">' + SP_SRC.filter(s => days.some(d => srcs[s[0]].byDay[d])).map(s => '<span><i style="background:' + s[2] + '"></i>' + s[1] + '</span>').join('') + '</div></div>';
+  /* needs attention */
+  const att = [];
+  if(st.apRun) att.push([opNum(st.apRun), 'leads marked "searching for contacts"', 'If this number does not go down over several hours, the contact search is stuck.']);
+  if(st.enBad) att.push([opNum(st.enBad), 'leads where enrichment failed', 'They stay in the pool without business information, so they cannot be scored.']);
+  if(st.apBad) att.push([opNum(st.apBad), 'leads where the contact search failed', 'No email was found because the search broke, not because there is none.']);
+  if(st.verifyBad) att.push([opNum(st.verifyBad), 'leads where the AI verifier gave an unreadable answer', 'They are not verified and will not move on by themselves.']);
+  if(st.review) att.push([opNum(st.review), 'leads waiting for your decision', 'Open Leads & Companies, tab Review.']);
+  const attHtml = '<div class="x-panel sp-sec"><h3>Needs attention</h3><div class="sp-sub">Counts from the lead pool right now.</div>' + (att.length ? att.map(a => '<div class="sp-att"><div>' + a[1] + '<small>' + a[2] + '</small></div><b>' + a[0] + '</b></div>').join('') : '<div class="x-empty">Nothing needs attention.</div>') + '</div>';
+  /* scraper runs */
+  const R = (SP.runs || []).slice(0, 10), rc = s => /^done$/i.test(s) ? 'ok' : (/err|fail/i.test(s) ? 'err' : 'run');
+  const runTbl = '<div class="x-panel sp-sec"><h3>Map scraper runs (OSM)</h3><div class="sp-sub">The scraper only fills the stock of candidate businesses. A separate drip releases a few of them as leads, all day.</div>' + (R.length ? '<table class="sp-tbl"><thead><tr><th>Started</th><th>Country</th><th>Status</th><th>What it did</th><th>New candidates</th><th>Still in stock</th></tr></thead><tbody>' + R.map(r => '<tr><td>' + escH(twLabel(r.run_at)) + '</td><td>' + escH(r.country || r.iso || '') + '</td><td class="' + rc(r.status) + '">' + escH(r.status || '') + (r.error ? '<div style="font-weight:400;color:var(--ink-faint)">' + escH(String(r.error).slice(0, 120)) + '</div>' : '') + '</td><td>' + escH(r.detail || '') + '</td><td>' + opNum(r.new_candidates) + '</td><td>' + opNum(r.left_new) + '</td></tr>').join('') + '</tbody></table>' : '<div class="x-empty">No scraper run recorded yet.</div>') + '</div>';
+  const foot = '<div class="sp-note">This page reads the lead pool and the scraper log every 30 seconds while it is open. It does not yet show: businesses that are still in the inbox before cleaning, or how many registry rows are left.</div>';
+  body.innerHTML = head + stages + '<div style="height:14px"></div>' + swHtml + stockHtml + srcTbl + hist + attHtml + wfHtml + runTbl + foot;
+  $x('spUpd').textContent = 'Updated ' + SP.at.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  const dot = $x('navSupplyDot'); if(dot) dot.style.display = (st.apBad + st.enBad + st.verifyBad) > 0 || quiet ? '' : 'none';
+}
 function xMapMode(m){ OPS.mapMode = m; const p = $x('xMap'); if(!p) return; const seg = p.closest('.x-panel').querySelectorAll('.x-seg button'); seg.forEach(b => b.classList.toggle('on', b.getAttribute('onclick').indexOf("'" + m + "'") >= 0)); xMapDraw(); }
 
 /* ---------------- PIPELINE (one screen: stages on top, one action list below) ---------------- */
