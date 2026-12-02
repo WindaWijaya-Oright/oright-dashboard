@@ -5516,7 +5516,31 @@ function setSaveBar(){
 }
 function setWarnHtml(){ return ((SET.data.warnings) || []).map(w => '<div class="x-note amber">' + escH(w) + '</div>').join(''); }
 /* ----- tab: sending & safety / scoring ----- */
-function setTabSend(){ return setWarnHtml() + setGroupHtml(['send','draft','dash']) + setSaveBar(); }   // 'sig' removed: signatures are set per person in the Senders tab
+/* ----- blocked countries per brand (keys BLOCK_COUNTRIES_ORIGHT / BLOCK_COUNTRIES_PRO in Hub_Config; enforced in Send now and in the scheduled sender) ----- */
+const BLK_COUNTRIES = ["Afghanistan","Albania","Algeria","Argentina","Armenia","Australia","Austria","Azerbaijan","Bahrain","Bangladesh","Belarus","Belgium","Bolivia","Bosnia and Herzegovina","Brazil","Brunei","Bulgaria","Cambodia","Canada","Chile","China","Colombia","Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark","Dominican Republic","Ecuador","Egypt","Estonia","Ethiopia","Finland","France","Georgia","Germany","Ghana","Greece","Guatemala","Hong Kong","Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Japan","Jordan","Kazakhstan","Kenya","Kuwait","Laos","Latvia","Lebanon","Lithuania","Luxembourg","Macau","Malaysia","Malta","Mexico","Moldova","Mongolia","Morocco","Myanmar","Nepal","Netherlands","New Zealand","Nigeria","Norway","Oman","Pakistan","Panama","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania","Russia","Saudi Arabia","Serbia","Singapore","Slovakia","Slovenia","South Africa","South Korea","Spain","Sri Lanka","Sweden","Switzerland","Syria","Taiwan","Thailand","Turkey","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Venezuela","Vietnam","Yemen"];
+const BLK_BRANDS = [['BLOCK_COUNTRIES_ORIGHT', "O'right"], ['BLOCK_COUNTRIES_PRO', "O'right PRO"]];
+function blkList(k){ const v = SET.draft[k] !== undefined ? SET.draft[k] : (((SET.data || {}).values || {})[k] || ''); return String(v).split(/[,;|]/).map(x => x.trim()).filter(Boolean); }
+function blkSet(k, arr){ setEdit(k, arr.join(', ')); }
+function blkAdd(k){
+  const el = $x('blkIn_' + k); if(!el) return; const raw = (el.value || '').trim(); if(!raw) return;
+  const hit = BLK_COUNTRIES.find(c => c.toLowerCase() === raw.toLowerCase()) || raw;
+  const cur = blkList(k); if(!cur.some(c => c.toLowerCase() === hit.toLowerCase())) cur.push(hit);
+  blkSet(k, cur);
+}
+function blkRemove(k, i){ const cur = blkList(k); cur.splice(i, 1); blkSet(k, cur); }
+function setBlockHtml(){
+  const has = (SET.data.schema || []).some(r => r.k === 'BLOCK_COUNTRIES_ORIGHT'); if(!has) return '';
+  let h = '<div class="x-panel" style="margin-bottom:14px"><h3>Blocked countries</h3><div class="x-sub">New emails to these countries are held. Emails already scheduled stay on hold and go out once you remove the country here. Each brand has its own list.</div>';
+  h += '<datalist id="blkDl">' + BLK_COUNTRIES.map(c => '<option value="' + escH(c) + '">').join('') + '</datalist>';
+  BLK_BRANDS.forEach(b => {
+    const k = b[0], list = blkList(k), changed = SET.draft[k] !== undefined;
+    h += '<div class="sf-row' + (changed ? ' ch' : '') + '" style="display:block"><div class="sf-l"><b>' + escH(b[1]) + ': do not email these countries now</b><div class="x-sub">' + (list.length ? list.length + ' blocked' : 'None blocked: all countries can be emailed') + '</div></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' + list.map((c, i) => '<span class="x-pill red" style="cursor:pointer" title="Click to unblock" onclick="blkRemove(\'' + k + '\',' + i + ')">' + escH(c) + ' &times;</span>').join('') + '</div>' +
+      '<div style="display:flex;gap:8px"><input id="blkIn_' + k + '" list="blkDl" placeholder="Type or pick a country" style="flex:1" onkeydown="if(event.key===\'Enter\'){blkAdd(\'' + k + '\');event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="blkAdd(\'' + k + '\')">Block country</button></div></div>';
+  });
+  return h + '</div>';
+}
+function setTabSend(){ return setWarnHtml() + setBlockHtml() + setGroupHtml(['send','draft','dash']) + setSaveBar(); }   // 'sig' removed: signatures are set per person in the Senders tab
 function setTabScore(){
   let h = setWarnHtml() + setGroupHtml(['fit','enrich','adv'])   /* 'apify' removed: Apify is no longer used */ + setSaveBar();
   h += '<div class="x-panel"><h3>Channel profiles</h3><div class="x-sub">What the scorer is told each channel is. Saved as a new log entry. Applies to leads scored from now on.</div>' + setChannelsHtml() + '</div>';
