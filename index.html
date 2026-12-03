@@ -4213,6 +4213,28 @@ async function auMaster(){
   catch(e){ showToast('Not saved: ' + e.message); }
   AU.busy = false; auRender();
 }
+function auStatus(K){
+  const rows = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.send_mode === 'Auto'), now = Date.now();
+  if(!K.hasMode) return '';
+  const waiting = rows.filter(r => r.status === 'Scheduled' || r.status === 'Sending');
+  const overdue = waiting.filter(r => r.scheduled_at && now - new Date(r.scheduled_at).getTime() > 10 * 60000);
+  const future = waiting.filter(r => r.scheduled_at && new Date(r.scheduled_at).getTime() > now).map(r => r.scheduled_at).sort();
+  const sentAts = rows.filter(r => r.sent_at).map(r => r.sent_at).sort(), last = sentAts[sentAts.length - 1];
+  const today = new Date().toLocaleDateString('en-CA'), sentToday = rows.filter(r => r.sent_at && sfDay(r.sent_at) === today).length;
+  const f = t => prFmtAu(t);
+  let tone = 'green', head = '', lines = [];
+  if(!K.masterOn){ tone = 'amber'; head = 'Auto-send is paused for everyone'; lines.push('Nothing will be planned or sent until you press Turn on.'); }
+  else if(!K.running.length){ tone = 'amber'; head = 'Nobody is running'; lines.push('Switch at least one person on below.'); }
+  else if(!waiting.length && K.n.send > 0){
+    tone = 'amber'; head = 'Nothing is planned yet';
+    lines.push('<b>' + K.n.send + '</b> leads match the settings below, but no email is waiting to be sent. The planner makes the next plan on weekdays (it ran at about 21:00 and 02:00 Taipei time).');
+    lines.push('If this is still empty after the next planned run, the plan failed. The most common cause is the Google Sheets read limit. Ask IT to check the Auto_Plan run in n8n.');
+  } else if(!waiting.length){ head = 'Nothing to send'; lines.push('No lead matches the settings below. Widen the Fit range or add countries.'); }
+  else { head = waiting.length + ' email' + (waiting.length === 1 ? '' : 's') + ' planned'; if(future.length) lines.push('Next one goes out at <b>' + escH(f(future[0])) + '</b> (inside the recipient’s working hours).'); }
+  if(overdue.length){ tone = 'amber'; lines.push('<b>' + overdue.length + ' planned email' + (overdue.length === 1 ? ' is' : 's are') + ' overdue</b> (more than 10 minutes late). Most often the recipient’s country is blocked for that brand in Hub_Config, or the sender is not picking it up.'); }
+  lines.push('Sent today: <b>' + sentToday + '</b>. Last auto email sent: <b>' + (last ? escH(f(last)) : 'none yet') + '</b>.');
+  return '<div class="x-note ' + tone + '" style="margin:0 0 12px"><b>Status: ' + head + '.</b><div style="margin-top:4px;line-height:1.55">' + lines.join('<br>') + '</div></div>';
+}
 function auRender(){
   const box = $x('hubAuto'); if(!box) return; auCss();
   if(AU.err && !AU.loaded){ box.innerHTML = xErrBox('the auto-send data', AU.errPath || '/hub-queue?auto=1', AU.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="auLoad()">Try again</button>'; return; }
@@ -4231,6 +4253,7 @@ function auRender(){
       '<div style="font-size:13px;flex:1;min-width:240px;line-height:1.5">' + (K.masterOn ? '<b>' + K.running.length + ' of ' + K.people.length + ' people running</b>, up to <b>' + K.perDay + ' emails per day</b>, Monday to Friday, each inside the recipient’s working hours.' : 'The Pause-all switch is off, so nothing is sent, whatever each person below is set to.') + '</div>' +
       '<button class="x-btn' + (K.masterOn ? '' : ' p') + '" onclick="auMaster()">' + (K.masterOn ? 'Pause all' : 'Turn on') + '</button></div>' +
       (K.limit > 0 && K.perDay > K.limit ? '<div class="x-note amber" style="margin:12px 0 0"><b>Daily send limit is ' + K.limit + '.</b> The auto plan (' + K.perDay + ') is higher, so the rest waits until the next day. Manual sends count against the same limit.</div>' : '') + '</div>';
+    h += auStatus(K);
     h += K.people.map(p => auCard(p, K)).join('');
     h += '<div style="font-size:12px;color:var(--ink-faint);margin:0 2px 12px">This list holds leads with a Fit below ' + escH((AU.q && AU.q.fit_min) || 50) + '. Leads at or above that are in To contact. ' + (K.hasMode ? '' : 'Sent and waiting counts stay at 0 until n8n patch 2 (Build_Sent) is applied.') + '</div>';
   }
