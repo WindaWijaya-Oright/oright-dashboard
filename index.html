@@ -1321,6 +1321,8 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 #dashBody .db-hd{justify-content:flex-start; gap:14px;}
 #dashBody .df-flow{margin-top:8px;}
 #dashBody > .x-note{margin-bottom:14px;}
+
+.ld-en{margin-top:4px;font-size:12.5px;color:var(--ink-soft,#4a5568);line-height:1.45}.ld-en-tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:8px;background:#e6f0ff;color:#1d4ed8;margin-right:4px}.ld-en-name{font-size:12px;font-weight:600;color:#1d4ed8;margin-left:6px}.ld-en-row{margin-bottom:10px}.ld-en-k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-faint,#8a94a6);margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -2680,7 +2682,7 @@ function renderLeads(){
     return '';
   };
   body.innerHTML = rows.map(l => { const dw = l.Data_Status === 'Verified' ? ldDomainWarn(l) : '', cf = ldChanFlag(l); return '<div class="lead-row clickable" data-mk="' + escH(l.Match_Key) + '" style="grid-template-columns:2fr 1fr 1fr 1fr .6fr .6fr 1fr;">' +
-    '<div><div class="co-name">' + escH(l.Name || l.Match_Key) + ldBrandPill(l) + (dw ? '<span class="ld-dw" title="' + escH(dw) + '">check domain</span>' : '') + (ldChanHeld(l) ? '<span class="ld-dw" title="The website does not clearly confirm this channel. The lead is still scored; confirm or change the channel when you have a minute.">channel to check</span>' : (String(l.Human_Verdict || '') === 'AutoChannel' ? '<span class="ld-dw" title="The pipeline changed the channel from ' + escH(l.Channel_Prev || 'none') + ' based on the website. Open the lead to check.">channel auto-changed</span>' : (cf ? '<span class="ld-dw" title="The business type may not fit this channel. Open the lead to check.">check channel</span>' : ''))) + '</div><div class="co-sub">' + escH([l.Source, l.Match_Key].filter(Boolean).join(' · ')) + '</div>' + why(l) + '</div>' +
+    '<div><div class="co-name">' + escH(l.Name || l.Match_Key) + (isNL(l.Name) ? enInline(l.Name_EN) : '') + ldBrandPill(l) + (dw ? '<span class="ld-dw" title="' + escH(dw) + '">check domain</span>' : '') + (ldChanHeld(l) ? '<span class="ld-dw" title="The website does not clearly confirm this channel. The lead is still scored; confirm or change the channel when you have a minute.">channel to check</span>' : (String(l.Human_Verdict || '') === 'AutoChannel' ? '<span class="ld-dw" title="The pipeline changed the channel from ' + escH(l.Channel_Prev || 'none') + ' based on the website. Open the lead to check.">channel auto-changed</span>' : (cf ? '<span class="ld-dw" title="The business type may not fit this channel. Open the lead to check.">check channel</span>' : ''))) + '</div><div class="co-sub">' + escH([l.Source, l.Match_Key].filter(Boolean).join(' · ')) + '</div>' + why(l) + '</div>' +
     '<div><span class="badge reg">' + escH(l.Channel || '—') + '</span></div><div>' + escH(l.Country || '') + '</div><div>' + lcStatusPill(l.Data_Status, l) + '</div>' +
     '<div>' + sc(l.Fit_Score) + '</div><div>' + sc(l.ESG_Score) + '</div>' +
     '<div style="font-size:12px;">' + lcContactCell(l) + '</div></div>'; }).join('');
@@ -2701,6 +2703,14 @@ async function openLeadDrawer(mk){
     ldCurrent.lead = d.lead || {}; ldCurrent.contacts = d.contacts || []; renderLeadDrawer();
   } catch(err){ document.getElementById('ldBody').innerHTML = '<div class="up-note err">Could not load this lead: ' + escH(err.message) + '</div>'; }
 }
+/* BILINGUAL: original text stays, English translation shown next to it (Lead_Translations tab) */
+const NONLATIN_RE = /[^\u0000-\u024F\u0300-\u036F\u1E00-\u1EFF\u2000-\u206F\u20A0-\u20CF\u2100-\u214F]/;
+function isNL(v){ return NONLATIN_RE.test(String(v || '')); }
+function enOf(L, f){ const o = L && L.Evidence_EN; return (o && typeof o === 'object' && o[f]) ? String(o[f]) : ''; }
+function enTag(txt){ return txt ? '<div class="ld-en"><span class="ld-en-tag">EN</span> ' + escH(txt) + '</div>' : ''; }
+function enInline(txt){ return txt ? ' <span class="ld-en-name">' + escH(txt) + '</span>' : ''; }
+const EV_LABEL = { Retail_Capability:'Retail capability', ESG_Signals:'ESG signals', Brand_Evidence:'Brand evidence', Decision_Maker_Evidence:'Decision maker evidence', Decision_Maker_Name:'Decision maker', Contact_Name:'Contact name', Sub_Segment_Evidence:'Sub-segment evidence', Alt_Channel_Evidence:'Alternative channel evidence', Verify_Judge_Quote:'Website check quote', Risk_Signals:'Risk signals', Channel_Check_Evidence:'Channel check evidence', Suggest_Evidence:'Suggested website evidence', Business_Description:'Business description' };
+function enBlock(L){ const o = L && L.Evidence_EN; if(!o || typeof o !== 'object') return ''; const ks = Object.keys(o).filter(k => o[k]); if(!ks.length) return ''; return '<div class="ld-sec"><h4>English translation of original-language text</h4>' + ks.map(k => '<div class="ld-en-row"><div class="ld-en-k">' + escH(EV_LABEL[k] || k.replace(/_/g, ' ')) + '</div>' + (L[k] ? '<div class="ld-quote">“' + escH(L[k]) + '”</div>' : '') + enTag(o[k]) + '</div>').join('') + '</div>'; }
 function ldKV(rows){ const r = rows.filter(([k,v]) => v !== undefined && v !== null && String(v).trim() !== '').map(([k,v]) => '<div class="k">' + escH(k) + '</div><div class="v">' + v + '</div>').join(''); return r ? '<div class="ld-kv">' + r + '</div>' : '<div style="font-size:12px; color:var(--ink-faint);">No information yet.</div>'; }
 function ldLink(u){ u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? '<a href="' + escH(u) + '" target="_blank" rel="noopener noreferrer" style="color:var(--brand);">' + escH(u) + '</a>' : escH(u); }
 /* membersihkan nilai dari sheet: kosongkan N/A, buang rujukan sumber [S1] dan bullet */
@@ -2738,11 +2748,11 @@ function ldReason(raw){
   return '<div class="r">' + escH(t) + '</div>' + (cap ? '<div class="ld-cap">Capped: ' + escH(cap) + '</div>' : '') + (code ? '<div class="ld-code" title="Internal score breakdown">Breakdown: ' + escH(code) + '</div>' : '');
 }
 function ldEvidenceHTML(L){
-  const mine = ldKV([['Name', escH(L.Name || '')], ['Country', escH(L.Country || '')], ['City', ldT(L.City)], ['Address', ldT(L.Address)], ['Industry', ldT(L.Industry)], ['Website', L.Website ? ldLink(L.Website) : ''], ['Source', ldT(L.Source)]]);
+  const mine = ldKV([['Name', escH(L.Name || '') + (isNL(L.Name) ? enInline(L.Name_EN) : '')], ['Country', escH(L.Country || '')], ['City', ldT(L.City) + (isNL(L.City) ? enInline(L.City_EN) : '')], ['Address', ldT(L.Address) + (isNL(L.Address) ? enInline(L.Address_EN) : '')], ['Industry', ldT(L.Industry)], ['Website', L.Website ? ldLink(L.Website) : ''], ['Source', ldT(L.Source)]]);
   const sug = L.Suggested_Website && L.Suggested_Website !== L.Website ? ldLink(L.Suggested_Website) : '';
   let found = '';
   if(ldNotFound(L)) found = '<div style="font-size:12.5px; color:var(--amber);">No matching website was found for this company.</div>';
-  else found = ldKV([['Website', sug || (L.Website ? ldLink(L.Website) : '')]]) + (L.Verify_Judge_Quote ? '<div class="ld-quote">“' + escH(L.Verify_Judge_Quote) + '”</div>' : '') + (L.Verify_Judge_Reason || L.Reject_Reason ? '<div class="why">' + escH(L.Verify_Judge_Reason || L.Reject_Reason) + '</div>' : '');
+  else found = ldKV([['Website', sug || (L.Website ? ldLink(L.Website) : '')]]) + (L.Verify_Judge_Quote ? '<div class="ld-quote">“' + escH(L.Verify_Judge_Quote) + '”</div>' + enTag(enOf(L, 'Verify_Judge_Quote')) : '') + (L.Verify_Judge_Reason || L.Reject_Reason ? '<div class="why">' + escH(L.Verify_Judge_Reason || L.Reject_Reason) + '</div>' : '');
   return '<div class="ld-ev"><div class="col"><h5>What your file says</h5>' + mine + '</div><div class="col"><h5>What we found</h5>' + found + '</div></div>';
 }
 function ldReasonSelect(opts){ return '<select class="ld-input" id="ldRejReason">' + opts.map(o => '<option>' + escH(o) + '</option>').join('') + '</select>'; }
@@ -2813,12 +2823,12 @@ function ldChannelHTML(L){
 }
 function renderLeadDrawer(){
   const L = ldCurrent.lead, status = L.Data_Status || '';
-  document.getElementById('ldTitle').textContent = L.Name || ldCurrent.mk;
+  document.getElementById('ldTitle').textContent = (L.Name || ldCurrent.mk) + (isNL(L.Name) && L.Name_EN ? '  ·  ' + L.Name_EN : '');
   document.getElementById('ldSub').innerHTML = escH([L.Channel, L.City, L.Country].filter(Boolean).join(' · ')) + ' &nbsp;' + lcStatusPill(status, L);
   let h = ldDecisionHTML(L, status);
   if(status !== 'Needs_Search') h += ldClsHTML(L);
   h += ldScoreHTML(L, status);
-  h += '<div class="ld-sec"><h4>Business information</h4>' + ldKV([['Description', ldT(L.Business_Description)], ['Founded', ldT(L.Business_Founded_Year)], ['Employees', ldT(L.Business_Employee_Count)], ['Target markets', ldT(L.Business_Target_Markets)], ['Brands carried', ldT(L.Business_Brands_Carried)], ['Countries served', ldT(L.Business_Countries_Served)], ['Rooms', ldT(L.Room_Count)], ['Stores', ldT(L.Store_Count)], ['Online channels', ldT(L.Online_Channels)], ['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')], ['ESG signals', ldEsg(L.ESG_Signals)], ['Risk signals', ldEsg(L.Risk_Signals)]]) + '</div>';
+  h += '<div class="ld-sec"><h4>Business information</h4>' + ldKV([['Description', ldT(L.Business_Description)], ['Founded', ldT(L.Business_Founded_Year)], ['Employees', ldT(L.Business_Employee_Count)], ['Target markets', ldT(L.Business_Target_Markets)], ['Brands carried', ldT(L.Business_Brands_Carried)], ['Countries served', ldT(L.Business_Countries_Served)], ['Rooms', ldT(L.Room_Count)], ['Stores', ldT(L.Store_Count)], ['Online channels', ldT(L.Online_Channels)], ['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')], ['ESG signals', ldEsg(L.ESG_Signals)], ['Risk signals', ldEsg(L.Risk_Signals)]]) + '</div>' + enBlock(L);
   h += '<div class="ld-sec"><h4>Company</h4>' + ldKV([['Website', L.Website ? ldLink(L.Website) : ''], ['Address', ldT(L.Address)], ['Phone', ldT(L.Phone)], ['Industry', ldT(L.Industry)], ['Registry ID', ldT(L.Registry_ID)], ['Source', ldT(L.Source)], ['Notes', ldT(L.Clean_Notes)], ['Duplicate status', L.Dup_Status && L.Dup_Status !== 'New' ? escH(L.Dup_Status + (L.Dup_Of ? ' of ' + L.Dup_Of : '')) : ''], ['Social links', ldSocials(L.Apify_Socials)]]) + ldEditHTML(L) + '</div>';
   h += '<div class="ld-sec"><h4>Contacts (' + ldCurrent.contacts.length + ')</h4><div id="ldContacts">' + ldContactsHTML() + '</div>' +
     '<div class="ld-find"><button class="btn-secondary" disabled title="Coming soon: will search for people and emails at this company">Find contacts <span class="tag" style="margin-left:4px;">SOON</span></button><span>Automatic search, coming soon</span></div>' +
@@ -5928,7 +5938,7 @@ function ldBrandHTML(L){
   const other = cur === 'PRO' ? 'ORIGHT' : 'PRO';
   const mk = L.Match_Key || (ldCurrent && ldCurrent.mk) || '';
   const sched = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk && /^(scheduled|queued)$/i.test(r.status || '')).length;
-  return '<div class="ld-sec"><h4>Brand</h4>' + ldKV([['Current brand', cur ? '<b>' + escH(BRAND_NAME[cur] || cur) + '</b> <span class="x-pill ' + (src === 'manual' || src === 'website' ? 'green' : 'amber') + '">' + escH(BR_SRC[src] || 'rough guess') + '</span>' + (L.Brand_Evidence ? '<div class="ld-quote" style="margin-top:6px">“' + escH(L.Brand_Evidence) + '”</div>' : '') : '<span style="color:var(--ink-faint)">Not set yet. The channel default is used (Settings → Prompts).</span>']].concat(prev && String(L.Human_Verdict || '') === 'BrandChanged' ? [['Moved from', escH(BRAND_NAME[prev] || prev)]] : [])) +
+  return '<div class="ld-sec"><h4>Brand</h4>' + ldKV([['Current brand', cur ? '<b>' + escH(BRAND_NAME[cur] || cur) + '</b> <span class="x-pill ' + (src === 'manual' || src === 'website' ? 'green' : 'amber') + '">' + escH(BR_SRC[src] || 'rough guess') + '</span>' + (L.Brand_Evidence ? '<div class="ld-quote" style="margin-top:6px">“' + escH(L.Brand_Evidence) + '”</div>' + enTag(enOf(L, 'Brand_Evidence')) : '') : '<span style="color:var(--ink-faint)">Not set yet. The channel default is used (Settings → Prompts).</span>']].concat(prev && String(L.Human_Verdict || '') === 'BrandChanged' ? [['Moved from', escH(BRAND_NAME[prev] || prev)]] : [])) +
     '<div class="row" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><select class="ld-input" id="ldBrSel" style="flex:1;min-width:150px"><option value="ORIGHT"' + (other === 'ORIGHT' ? ' selected' : '') + '>' + BRAND_NAME.ORIGHT + '</option><option value="PRO"' + (other === 'PRO' ? ' selected' : '') + '>' + BRAND_NAME.PRO + '</option></select><button class="btn-secondary" onclick="ldChangeBrand()">Move to this brand</button></div>' +
     '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;line-height:1.5"><input type="checkbox" id="ldBrRescore" style="margin-top:3px"><span>Score again with the new brand\'s rubric. Only tick this if you have created a rubric for that brand; otherwise the score stays the same anyway.</span></label>' +
     (sched ? '<div class="x-note amber"><b>' + sched + ' email' + (sched > 1 ? 's are' : ' is') + ' already scheduled</b> for this lead and will go out with the old brand\'s wording. Cancel or rewrite them in the Outreach Hub.</div>' : '') +
@@ -6461,13 +6471,13 @@ function dbMapMode(m){ OPS.dbMode = m; const p = $x('dbmPills'); if(p) p.querySe
 
 /* ---------------- LEAD SUPPLY (what is running right now, all sources) ---------------- */
 const SP = { timer:null, leads:[], runs:[], ops:null, opsErr:null, err:null, at:null, busy:false };
-const SP_SRC = [['osm','OSM drip','#5E9A3F'],['reg','Business registry drip','#1D6FA8'],['regnw','Registry drip, no website','#8FB8D6'],['osmman','OSM, released by hand','#B9D39A'],['dist','Brand distributor pages','#7B5EA7'],['upload','Uploads and manual','#E8A317'],['other','Other sources','#A0A99B']];
+const SP_SRC = [['osm','OSM drip','#5E9A3F'],['reg','Business registry drip','#1D6FA8'],['regnw','Registry drip, no website','#8FB8D6'],['osmman','OSM, released by hand','#B9D39A'],['dist','Distributor scrapers (brand pages + country sweep)','#7B5EA7'],['upload','Uploads and manual','#E8A317'],['other','Other sources','#A0A99B']];
 function spSrcOf(l){
   const b = String(l.Upload_Batch || ''), s = String(l.Source || '');
   if(/-OSM-DRIP/i.test(b)) return 'osm';
   if(/-REG-DRIP-NW/i.test(b)) return 'regnw';
   if(/-REG-DRIP/i.test(b)) return 'reg';
-  if(/-DIST/i.test(b) || /brand.?distributor/i.test(s)) return 'dist';
+  if(/-DIST/i.test(b) || /brand.?distributor|distributor scraper/i.test(s)) return 'dist';
   if(/^UP-\d{8}-\d{4}-OSM/i.test(b)) return 'osmman';
   if(/^UP-/i.test(b)) return 'upload';
   if(/^OSM$/i.test(s)) return 'osm';
