@@ -657,6 +657,7 @@
 @media(max-width:900px){.pp-fr{grid-template-columns:80px minmax(0,1fr) 36px}.pp-fr .cv,.pp-fr .sit{grid-column:2/4}}
 @media(max-width:700px){.pp-lanes{grid-template-columns:minmax(0,1fr)}}
 
+.fl-step{border:1px solid var(--border);border-radius:16px;background:#fff;margin-bottom:12px}.fl-step>summary{list-style:none;cursor:pointer;display:flex;gap:14px;align-items:center;padding:14px 18px}.fl-step>summary::-webkit-details-marker{display:none}.fl-n{flex:none;width:30px;height:30px;border-radius:99px;background:var(--ink,#0d312f);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}.fl-t{display:flex;flex-direction:column}.fl-b{padding:2px 18px 16px}.fl-h{font-size:12px;font-weight:700;color:var(--ink-soft);margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--border)}
 .sf-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;padding:11px 0;border-top:1px solid var(--border);align-items:start}
 .sf-row:first-of-type{border-top:0}.sf-row.ch{background:var(--amber-soft);margin:0 -18px;padding:11px 18px}
 .sf-l b{font-size:13px}.sf-h{font-size:12px;color:var(--ink-faint);line-height:1.5;margin-top:2px}.sf-d{font-size:11.5px;color:var(--ink-faint);margin-top:3px}.sf-e{font-size:12px;color:var(--red);margin-top:3px;font-weight:600}
@@ -1667,12 +1668,14 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         <div class="x-tab" data-t="auto" onclick="hubTab('auto')">Auto-send <span id="hubCntAuto" style="opacity:.6"></span></div>
         <div class="x-tab" data-t="sent" onclick="hubTab('sent')">Sent &amp; tracking <span id="hubCntSent" style="opacity:.6"></span></div>
         <div class="x-tab" data-t="hist" onclick="hubTab('hist')">History by lead <span id="hubCntHist" style="opacity:.6"></span></div>
+        <div class="x-tab" data-t="camp" onclick="hubTab('camp')">Seasonal</div>
         <div class="x-tab" data-t="li" onclick="hubTab('li')">LinkedIn <span id="hubCntLi" style="opacity:.6"></span></div>
       </div>
       <div id="hubQueue"></div>
       <div id="hubAuto" style="display:none"></div>
       <div id="hubSent" style="display:none"></div>
       <div id="hubHist" style="display:none"></div>
+      <div id="hubCamp" style="display:none"></div>
       <div id="hubLi" style="display:none"></div>
     </div>
 
@@ -4101,8 +4104,88 @@ function hubTab(t){
   $x('hubQueue').style.display = t === 'queue' ? '' : 'none'; $x('hubSent').style.display = t === 'sent' ? '' : 'none'; $x('hubHist').style.display = t === 'hist' ? '' : 'none';
   $x('hubLi').style.display = t === 'li' ? '' : 'none'; if(t === 'li' && !LI.data) liLoad();
   $x('hubAuto').style.display = t === 'auto' ? '' : 'none'; if(t === 'auto') auLoad();
+  $x('hubCamp').style.display = t === 'camp' ? '' : 'none'; if(t === 'camp') cpLoad();
 }
 
+/* ---------- SEASONAL tab (Outreach Hub). Campaigns live in Hub_Config key CAMPAIGNS (JSON), saved through /hub-settings-save. Auto_Plan runs them. ---------- */
+const CP = { list:null, err:null, edit:null, busy:false, loaded:false, msg:'' };
+const CP_CH = { ORIGHT:['Distributor','Retail','Amenities','Corporate Gifting','OEM'], PRO:['Salon','Distributor'] };
+const CP_PH = ['company','country','first_name','sender_name'];
+function cpToday(){ return new Date(Date.now() + 8*3600e3).toISOString().slice(0,10); }
+function cpState(c){ const t = cpToday(); if(!c.active) return ['Off','grey']; if(c.end < t) return ['Ended','grey']; if(c.start > t) return ['Starts ' + c.start,'blue']; return ['Running now','green']; }
+async function cpLoad(){
+  CP.err = null;
+  try { const d = await n8nGet('/hub-settings?token=' + encodeURIComponent(setTok())); if(!d.authed){ CP.err = new Error('Admin token needed: unlock it in Settings first.'); CP.list = null; } else { try { CP.list = JSON.parse((d.values || {}).CAMPAIGNS || '[]'); if(!Array.isArray(CP.list)) CP.list = []; } catch(e){ CP.list = []; } } }
+  catch(e){ CP.err = e; }
+  CP.loaded = true; cpDraw();
+}
+async function cpPersist(list, note){
+  CP.busy = true; cpDraw();
+  try { await setPost({ action:'set', changes:{ CAMPAIGNS: JSON.stringify(list) }, note }); CP.list = list; CP.edit = null; showToast('Saved'); }
+  catch(e){ const er = e.errors || {}; alert('Not saved: ' + (er.CAMPAIGNS || e.message)); }
+  CP.busy = false; cpDraw();
+}
+function cpNew(){ CP.edit = { id:'C' + Date.now().toString(36).toUpperCase(), name:'', active:true, brand:'ORIGHT', channel:'', countries:[], senders:[], per_day:3, min_fit:'', start:cpToday(), end:'', subject:'', body:'', isNew:true }; cpDraw(); }
+function cpEdit(id){ const c = (CP.list || []).find(x => x.id === id); if(c){ CP.edit = JSON.parse(JSON.stringify(c)); cpDraw(); } }
+function cpCancel(){ CP.edit = null; cpDraw(); }
+function cpSet(k, v){ CP.edit[k] = v; if(k === 'brand'){ CP.edit.channel = ''; CP.edit.senders = []; } if(k === 'brand') cpDraw(); }
+function cpAddCountry(){ const el = $x('cpCtry'); const raw = (el.value || '').trim(); if(!raw) return; const hit = BLK_COUNTRIES.find(c => c.toLowerCase() === raw.toLowerCase()) || raw; if(!CP.edit.countries.some(c => c.toLowerCase() === hit.toLowerCase())) CP.edit.countries.push(hit); cpDraw(); }
+function cpDelCountry(i){ CP.edit.countries.splice(i, 1); cpDraw(); }
+function cpTogSender(u, on){ const s = CP.edit.senders, i = s.indexOf(u); if(on && i < 0) s.push(u); if(!on && i >= 0) s.splice(i, 1); }
+function cpErr(c){
+  if(!c.name.trim()) return 'Give the campaign a name.';
+  if(!c.countries.length) return 'Pick at least one country.';
+  if(!c.start || !c.end) return 'Set a start and an end date.';
+  if(c.end < c.start) return 'The end date is before the start date.';
+  if(!c.subject.trim() || !c.body.trim()) return 'Write the subject and the email text.';
+  const bad = (c.subject + ' ' + c.body).match(/\{\{\s*(\w+)\s*\}\}/g); if(bad){ const x = bad.map(b => b.replace(/[{}\s]/g, '')).find(k => CP_PH.indexOf(k) < 0); if(x) return 'Unknown placeholder {{' + x + '}}. Allowed: ' + CP_PH.map(p => '{{' + p + '}}').join(', ') + '.'; }
+  if(/\[[^\]]+\]/.test(c.subject + c.body)) return 'Remove the [square bracket] placeholders before saving.';
+  if(!(Number(c.per_day) >= 1 && Number(c.per_day) <= 50)) return 'Per day must be 1 to 50.';
+  return '';
+}
+function cpSave(){
+  const c = CP.edit; c.subject = $x('cpSub').value; c.body = $x('cpBody').value; c.name = $x('cpName').value; c.start = $x('cpStart').value; c.end = $x('cpEnd').value; c.per_day = Number($x('cpPer').value); c.min_fit = $x('cpFit').value.trim();
+  const e = cpErr(c); if(e){ alert(e); return; }
+  const clean = Object.assign({}, c); delete clean.isNew; clean.min_fit = clean.min_fit === '' ? '' : Number(clean.min_fit);
+  const list = (CP.list || []).filter(x => x.id !== c.id).concat([clean]);
+  cpPersist(list, 'Campaign: ' + c.name);
+}
+function cpToggle(id){ const list = (CP.list || []).map(x => x.id === id ? Object.assign({}, x, { active:!x.active }) : x); cpPersist(list, 'Campaign on/off'); }
+function cpDelete(id){ const c = (CP.list || []).find(x => x.id === id); if(!c || !confirm('Delete campaign "' + c.name + '"? Emails already scheduled or sent stay as they are.')) return; cpPersist(CP.list.filter(x => x.id !== id), 'Delete campaign ' + c.name); }
+function cpForm(){
+  const c = CP.edit, chans = CP_CH[c.brand] || [], people = (typeof ROSTER_USERS !== 'undefined' ? ROSTER_USERS : []).filter(u => String(SENDER_BRAND[u] || '').toUpperCase() === c.brand);
+  const row = (l, inp, h) => '<div class="sf-row"><div class="sf-l"><b>' + l + '</b>' + (h ? '<div class="sf-h">' + h + '</div>' : '') + '</div><div class="sf-i">' + inp + '</div></div>';
+  return '<div class="x-panel"><h3>' + (c.isNew ? 'New campaign' : 'Edit campaign') + '</h3>' +
+    row('Name', '<input type="text" id="cpName" value="' + escH(c.name) + '" placeholder="e.g. UK trip, January">') +
+    row('Brand', '<select onchange="cpSet(\'brand\',this.value)"><option value="ORIGHT"' + (c.brand === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (c.brand === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>") +
+    row('Channel', '<select onchange="cpSet(\'channel\',this.value)"><option value="">All channels of this brand</option>' + chans.map(x => '<option' + (c.channel === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>') +
+    row('Countries', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + c.countries.map((x, i) => '<span class="x-pill blue" style="cursor:pointer" onclick="cpDelCountry(' + i + ')">' + escH(x) + ' &times;</span>').join('') + '</div><div style="display:flex;gap:8px"><input type="text" id="cpCtry" list="blkDl2" placeholder="Type or pick, Enter to add" onkeydown="if(event.key===\'Enter\'){cpAddCountry();event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="cpAddCountry()">Add</button></div><datalist id="blkDl2">' + BLK_COUNTRIES.map(x => '<option value="' + escH(x) + '">').join('') + '</datalist>', 'Only leads in these countries, never contacted before.') +
+    row('Dates', '<div style="display:flex;gap:8px;align-items:center"><input type="date" id="cpStart" value="' + escH(c.start) + '"> to <input type="date" id="cpEnd" value="' + escH(c.end) + '"></div>', 'Taiwan dates, the end date included. After it the leads go back to the normal flow by themselves.') +
+    row('Senders', (people.length ? people.map(u => '<label class="sf-sw"><input type="checkbox"' + (c.senders.indexOf(u) >= 0 ? ' checked' : '') + ' onchange="cpTogSender(\'' + escH(u) + '\',this.checked)"><span></span>' + escH(SENDER_SHORT[u] || u) + '</label>').join('') : '<span class="sf-d">No active senders for this brand.</span>'), 'Nobody ticked = everyone of this brand who has auto-send on.') +
+    row('Emails per person per day', '<input type="number" id="cpPer" min="1" max="50" value="' + escH(c.per_day) + '">', 'Counts inside the normal daily number of auto-send, it is not extra.') +
+    row('Lowest Fit', '<input type="number" id="cpFit" min="0" max="100" value="' + escH(c.min_fit) + '" placeholder="empty = minimum Fit from Settings">') +
+    '<div class="sf-lb">Subject</div><input type="text" id="cpSub" value="' + escH(c.subject) + '" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px">' +
+    '<div class="sf-lb">Email text</div><textarea class="body-textarea" id="cpBody" style="min-height:220px">' + escH(c.body) + '</textarea>' +
+    '<div class="sf-h">The greeting (Dear ...) and your signature are added automatically, so do not write them. Write like a person, no links. You can use {{company}} {{country}} {{sender_name}}. A lead whose placeholder cannot be filled is skipped.</div>' +
+    '<div class="sf-act"><button class="x-btn p" onclick="cpSave()"' + (CP.busy ? ' disabled' : '') + '>Save campaign</button><button class="x-btn" onclick="cpCancel()">Cancel</button></div></div>';
+}
+function cpDraw(){
+  const box = $x('hubCamp'); if(!box) return;
+  if(!CP.loaded){ box.innerHTML = '<div class="x-empty">Loading…</div>'; return; }
+  if(CP.err){ box.innerHTML = '<div class="x-note amber">' + escH(CP.err.message || String(CP.err)) + '</div><button class="x-btn" onclick="cpLoad()">Try again</button>'; return; }
+  if(CP.edit){ box.innerHTML = cpForm(); setGrow(box); return; }
+  let h = '<div class="x-note blue">A seasonal campaign sends <b>your own template</b> (not AI) to leads that were never contacted, in the countries and dates you choose. It shares the daily number of auto-send, and auto-send must be ON. When the end date passes, those leads are back in the normal flow.</div>';
+  const L = CP.list || [];
+  h += '<div style="margin:12px 0"><button class="x-btn p" onclick="cpNew()">+ New campaign</button></div>';
+  if(!L.length) h += '<div class="x-empty">No campaigns yet.</div>';
+  L.slice().sort((a, b) => String(b.start).localeCompare(String(a.start))).forEach(c => {
+    const st = cpState(c);
+    h += '<div class="x-panel" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><b>' + escH(c.name) + '</b> <span class="x-pill ' + st[1] + '">' + escH(st[0]) + '</span><div class="sf-h">' + (c.brand === 'PRO' ? "O'right PRO" : "O'right") + ' · ' + escH(c.channel || 'all channels') + ' · ' + escH((c.countries || []).join(', ')) + '</div><div class="sf-h">' + escH(c.start) + ' to ' + escH(c.end) + ' · ' + escH(c.per_day) + ' per person per day · ' + ((c.senders || []).length ? escH(c.senders.map(u => SENDER_SHORT[u] || u).join(', ')) : 'all senders') + '</div></div>' +
+      '<div class="sf-act" style="margin:0"><label class="sf-sw"><input type="checkbox"' + (c.active ? ' checked' : '') + ' onchange="cpToggle(\'' + escH(c.id) + '\')"><span></span>On</label><button class="x-btn" onclick="cpEdit(\'' + escH(c.id) + '\')">Edit</button><button class="x-btn" onclick="cpDelete(\'' + escH(c.id) + '\')">Delete</button></div></div>' +
+      '<details style="margin-top:8px"><summary class="sf-d" style="cursor:pointer">Template</summary><div class="sf-h"><b>' + escH(c.subject) + '</b><br>' + escH(c.body).replace(/\n/g, '<br>') + '</div></details></div>';
+  });
+  box.innerHTML = h;
+}
 /* ---------- AUTO-SEND tab ----------
    GET /hub-queue?auto=1 (leads below the Fit threshold) + GET /hub-auto-rules?token&who (per-person switch, Fit range, countries, daily number) + GET /hub-sent (rows[].send_mode, held[])
    POST /hub-auto-rule-save {token, who, sender, enabled?, fit_min?, fit_max?, quota?, countries?[]} or {action:'master', enabled} (Pause all, admin key only) */
@@ -5396,7 +5479,7 @@ async function bRun(){
 function bCopy(){ const b = HUB.brief; if(!b) return; const txt = b.sections.map(s => s.title.toUpperCase() + '\n' + (s.kind === 'ai' ? '[AI] ' : '') + (s.body || '') + ((s.sources || []).length ? '\nSources:\n' + s.sources.map(x => '- ' + (x.title || '') + ' ' + (x.url || '')).join('\n') : '')).join('\n\n'); try { navigator.clipboard.writeText(txt).then(() => showToast('Copied')); } catch(e){ showToast('Copy failed'); } }
 
 /* ---------- SETTINGS v11 (talks to /hub-settings, /hub-settings-save) ---------- */
-const SET = { data:null, err:null, tok:null, tab:'send', draft:{}, busy:false, pk:'EMAIL_PROMPT', pv:null, rk:'', ch:'' };
+const SET = { data:null, err:null, tok:null, tab:'flow', draft:{}, busy:false, pk:'EMAIL_PROMPT', pv:null, rk:'', ch:'' };
 /* ===== Prompts screen (Settings > Email Prompts). Talks to n8n Prompt_API: GET /hub-prompts, POST /hub-prompt-save ===== */
 const PR = { data: null, brand: '', person: '', sel: '', hist: null, dirty: false, busy: false, msg: null };
 const PR_HIDE_CH = { ECOMMERCE: 1, DEFAULT: 1 };   // not shown: online stores are handled under Retail; no fallback prompt in the UI
@@ -5642,7 +5725,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['send','Sending & safety'],['senders','Senders'],['score','Scoring'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -5683,6 +5766,7 @@ async function setPost(body){
 }
 async function setSave(){
   if(SET.busy) return; const ch = Object.assign({}, SET.draft); if(!Object.keys(ch).length) return;
+  if(ch.FIT_MIN !== undefined) ch.AUTO_FIT_MIN = ch.FIT_MIN;   /* auto-send always starts at the minimum Fit: one number, nothing to align */
   const body = { action:'set', changes:ch, note:($x('setNote').value || '').trim() };
   if(ch.TEST_MODE === 'FALSE' && SET.data.values.TEST_MODE === 'TRUE'){ body.confirm = ($x('setConfirm').value || '').trim(); if(body.confirm !== 'GO LIVE'){ showToast('Type GO LIVE to switch test mode off'); return; } }
   document.querySelectorAll('.sf-e').forEach(e => e.textContent = '');
@@ -5733,7 +5817,7 @@ function setBlockHtml(){
   return h + '</div>';
 }
 /* ----- Senders tab: team members who can send. Source of truth = Senders sheet via n8n (hub-senders) ----- */
-const SND = { rows:null, err:null, busy:false, adding:false };
+const SND = { rows:null, err:null, busy:false, adding:false, open:null };
 async function sndPost(path, body){
   const res = await fetch(N8N_BASE + path, { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
   let d = null; try { d = await res.json(); } catch(e){}
@@ -5763,20 +5847,49 @@ async function sndSave(sender, confirmMsg){
   catch(e){ alert('Not saved: ' + e.message); await sndLoad(); }
   SND.busy = false;
 }
+/* the signature "look" of a brand (company, address, logo, links, phone line) is copied from a colleague of that brand, so a new person or a brand switch needs no retyping */
+const SND_LOOK = ['Sig_Tel','Sig_Company','Sig_Address','Logo_URL','Website_URL','Instagram_URL','Sign_Off'];
+function sndLookFrom(brand, exceptId){
+  const mate = (SND.rows || []).find(r => String(r.Brand).toUpperCase() === brand && String(r.Active).toUpperCase() === 'TRUE' && r.Sender_ID !== exceptId);
+  const o = {}; if(mate) SND_LOOK.forEach(k => { if(String(mate[k] || '').trim()) o[k] = mate[k]; });
+  return { mate, look:o };
+}
 function sndAddSave(){
   const g = i => ($x(i).value || '').trim();
-  const full = g('snFull'), first = g('snFirst') || full.split(/\s+/)[0] || '';
-  sndSave({ Sender_ID:(g('snId') || full).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), Full_Name:full, First_Name:first, Brand:g('snBrand'), Reply_To:g('snMail'), Sig_Name:g('snSig') || full, Sig_Title:g('snTitle'), Sig_Mobile:g('snMob'), Active:'TRUE', Auto_Enabled:'FALSE', Auto_Daily_Quota:5 });
+  const full = g('snFull'), first = g('snFirst') || full.split(/\s+/)[0] || '', brand = g('snBrand');
+  const lk = sndLookFrom(brand, '');
+  sndSave(Object.assign({ Sender_ID:(g('snId') || full).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), Full_Name:full, First_Name:first, Brand:brand, Reply_To:g('snMail'), Sig_Name:g('snSig') || full, Sig_Title:g('snTitle'), Sig_Mobile:g('snMob'), Active:'TRUE', Auto_Enabled:'FALSE', Auto_Daily_Quota:5 }, lk.look));
+}
+function sndBrandChange(id, el){
+  const nb = el.value, lk = sndLookFrom(nb, id);
+  const msg = 'Move ' + id + ' to ' + (nb === 'PRO' ? "O'right PRO" : "O'right") + '?\n\nTheir leads and prompts follow the new brand from now on.' + (lk.mate ? '\nThe signature look (company, address, logo, website, Instagram) is copied from ' + lk.mate.Full_Name + ' so the emails carry the right brand. Name, title and mobile stay as they are.' : '\nNo colleague of that brand has a signature yet, so open Signature and fill the company, address and logo yourself.');
+  if(!confirm(msg)){ setDraw(); return; }
+  sndSave({ Sender_ID:id, Brand:nb, ...lk.look });
+}
+function sndOpen(id){ SND.open = SND.open === id ? null : id; setDraw(); }
+function sndSigSave(id){
+  const v = k => ($x('sg_' + k) ? $x('sg_' + k).value : '').replace(/\n+/g, '|').trim(), o = { Sender_ID:id };
+  ['Full_Name','Sig_Name','Sig_Title','Sig_Mobile','Sig_Tel','Sig_Company','Sig_Address','Logo_URL','Website_URL','Instagram_URL','Sign_Off'].forEach(k => { o[k] = v(k); });
+  if(!o.Full_Name){ alert('Full name cannot be empty.'); return; }
+  sndSave(o);
+}
+function sndSigForm(r){
+  const f = (k, label, ph, area) => '<label class="sf-lb">' + label + '</label>' + (area ? '<textarea id="sg_' + k + '" class="body-textarea" style="min-height:70px">' + escH(String(r[k] || '').split('|').join('\n')) + '</textarea>' : '<input type="text" id="sg_' + k + '" value="' + escH(r[k] || '') + '" placeholder="' + escH(ph || '') + '" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px">');
+  const lines = String(r.Sig_Address || '').split('|').filter(Boolean);
+  const prev = '<div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:#fff;font-family:Arial,sans-serif;color:#555;font-size:13px;line-height:1.5">' + (r.Logo_URL ? '<img src="' + escH(r.Logo_URL) + '" alt="logo" style="width:120px;display:block;margin-bottom:8px" onerror="this.outerHTML=\'<div class=sf-h>(logo link does not open)</div>\'">' : '<div class="sf-h">(no logo)</div>') + '<div style="font-size:15px">' + escH(r.Sig_Name || r.Full_Name) + '</div><div>' + escH(r.Sig_Title || '') + '</div><div>' + escH(r.Sig_Company || '') + '</div><div>M: ' + escH(r.Sig_Mobile || '') + ' &nbsp; T: ' + escH(r.Sig_Tel || '') + '</div>' + lines.map(l => '<div>' + escH(l) + '</div>').join('') + '<div>' + escH(r.Reply_To || '') + '</div></div>';
+  return '<tr><td colspan="7" style="background:#F7F9F2"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:18px;padding:6px 0"><div>' +
+    f('Full_Name', 'Full name (shown in the dashboard)') + f('Sig_Name', 'Name in the signature') + f('Sig_Title', 'Title in the signature') + f('Sig_Mobile', 'Mobile') + f('Sig_Tel', 'Office phone') + f('Sig_Company', 'Company line') + f('Sig_Address', 'Address (one line per row)', '', true) + f('Logo_URL', 'Logo link (public https link to the image)') + f('Website_URL', 'Website link') + f('Instagram_URL', 'Instagram link') + f('Sign_Off', 'Sign-off (e.g. Warm regards)') +
+    '<div class="sf-act"><button class="x-btn p" onclick="sndSigSave(\'' + escH(r.Sender_ID) + '\')">Save signature</button><button class="x-btn" onclick="SND.open=null;setDraw()">Close</button></div><div class="sf-h">Changes apply to emails written from now on. Emails already scheduled keep the old signature.</div></div><div><div class="sf-lb">Preview of the saved signature</div>' + prev + '</div></div></td></tr>';
 }
 function setTabSenders(){
   if(SND.err) return xErrBox('senders', '/hub-senders', SND.err) + '<button class="x-btn" onclick="sndLoad()">Try again</button>';
   if(!SND.rows){ sndLoad(); return '<div class="x-empty">Loading…</div>'; }
-  const brandSel = (id, b) => '<select onchange="sndField(\'' + escH(id) + '\',\'Brand\',this)"><option value="ORIGHT"' + (String(b).toUpperCase() === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (String(b).toUpperCase() === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>";
+  const brandSel = (id, b) => '<select onchange="sndBrandChange(\'' + escH(id) + '\',this)"><option value="ORIGHT"' + (String(b).toUpperCase() === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (String(b).toUpperCase() === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>";
   const sw = (id, f, on) => '<label class="sf-sw"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="sndToggle(\'' + escH(id) + '\',\'' + f + '\',this.checked)"><span></span></label>';
-  let h = '<div class="x-panel"><h3>Senders</h3><div class="sf-h">Everyone who can send emails. Turn <b>Active</b> off when someone leaves: they stop receiving auto-send leads and disappear from pickers, but their sent history stays. Brand decides which leads they may email.</div>' +
-    '<table class="x-table"><thead><tr><th>Name</th><th>Brand</th><th>Reply-to email</th><th>Active</th><th>Auto-send</th><th>Auto per day</th></tr></thead><tbody>' +
-    SND.rows.map(r => { const off = String(r.Active).toUpperCase() !== 'TRUE'; return '<tr' + (off ? ' style="opacity:.55"' : '') + '><td><b>' + escH(r.Full_Name) + '</b><div class="sf-h">' + escH(r.Sender_ID) + '</div></td><td>' + brandSel(r.Sender_ID, r.Brand) + '</td><td><input value="' + escH(r.Reply_To) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Reply_To\',this)"></td><td>' + sw(r.Sender_ID, 'Active', !off) + '</td><td>' + sw(r.Sender_ID, 'Auto_Enabled', String(r.Auto_Enabled).toUpperCase() === 'TRUE') + '</td><td><input type="number" min="0" max="50" style="width:70px" value="' + escH(r.Auto_Daily_Quota) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Auto_Daily_Quota\',this)"></td></tr>'; }).join('') + '</tbody></table>';
-  h += SND.adding ? '<div style="margin-top:12px;display:grid;gap:6px;max-width:420px"><b>New sender</b><input id="snFull" placeholder="Full name (e.g. Jane Lee)"><input id="snId" placeholder="ID (optional, letters only, e.g. JANE)"><input id="snFirst" placeholder="First name (optional)"><select id="snBrand"><option value="ORIGHT">O\'right</option><option value="PRO">O\'right PRO</option></select><input id="snMail" placeholder="Reply-to email"><input id="snSig" placeholder="Signature name (optional)"><input id="snTitle" placeholder="Signature title"><input id="snMob" placeholder="Signature mobile"><div><button class="x-btn p" onclick="sndAddSave()">Add sender</button> <button class="x-btn" onclick="SND.adding=false;setDraw()">Cancel</button></div><div class="sf-h">The new person starts with auto-send OFF. Their mailbox must be allowed to send from the mail server (ask IT) before they can send.</div></div>'
+  let h = '<div class="x-panel"><h3>Senders</h3><div class="sf-h">Everyone who can send emails. <b>Add a person</b> with the button below, <b>remove</b> someone by turning Active off (they stop receiving leads and disappear from pickers, their sent history stays). Changing <b>Brand</b> moves a person between O\'right and O\'right PRO. <b>Signature</b> edits the name, title, logo and contact lines that go under their emails.</div>' +
+    '<table class="x-table"><thead><tr><th>Name</th><th>Brand</th><th>Reply-to email</th><th>Active</th><th>Auto-send</th><th>Auto per day</th><th>Signature</th></tr></thead><tbody>' +
+    SND.rows.map(r => { const off = String(r.Active).toUpperCase() !== 'TRUE'; return '<tr' + (off ? ' style="opacity:.55"' : '') + '><td><b>' + escH(r.Full_Name) + '</b><div class="sf-h">' + escH(r.Sender_ID) + '</div></td><td>' + brandSel(r.Sender_ID, r.Brand) + '</td><td><input value="' + escH(r.Reply_To) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Reply_To\',this)"></td><td>' + sw(r.Sender_ID, 'Active', !off) + '</td><td>' + sw(r.Sender_ID, 'Auto_Enabled', String(r.Auto_Enabled).toUpperCase() === 'TRUE') + '</td><td><input type="number" min="0" max="50" style="width:70px" value="' + escH(r.Auto_Daily_Quota) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Auto_Daily_Quota\',this)"></td><td><button class="x-btn" onclick="sndOpen(\'' + escH(r.Sender_ID) + '\')">' + (SND.open === r.Sender_ID ? 'Close' : 'Edit') + '</button></td></tr>' + (SND.open === r.Sender_ID ? sndSigForm(r) : ''); }).join('') + '</tbody></table>';
+  h += SND.adding ? '<div style="margin-top:12px;display:grid;gap:6px;max-width:420px"><b>New sender</b><input id="snFull" placeholder="Full name (e.g. Jane Lee)"><input id="snId" placeholder="ID (optional, letters only, e.g. JANE)"><input id="snFirst" placeholder="First name (optional)"><select id="snBrand"><option value="ORIGHT">O\'right</option><option value="PRO">O\'right PRO</option></select><input id="snMail" placeholder="Reply-to email"><input id="snSig" placeholder="Signature name (optional)"><input id="snTitle" placeholder="Signature title"><input id="snMob" placeholder="Signature mobile"><div><button class="x-btn p" onclick="sndAddSave()">Add sender</button> <button class="x-btn" onclick="SND.adding=false;setDraw()">Cancel</button></div><div class="sf-h">The new person starts with auto-send OFF, and gets the company, address, logo and links of a colleague in the same brand (change them under Signature). Their mailbox must be allowed to send from the mail server (ask IT) before they can send.</div></div>'
     : '<div style="margin-top:12px"><button class="x-btn p" onclick="SND.adding=true;setDraw()">+ Add sender</button></div>';
   return h + '</div>';
 }
@@ -5797,8 +5910,8 @@ const SET_EXPLAIN = {
   DAILY_SEND_LIMIT:['Hard cap on emails sent in any 24 hours, all senders together.','Lower is safer for your mail reputation. 0 means no cap.'],
   AUTO_SEND_ENABLED:['Master switch for automatic first emails.','OFF: nothing is sent automatically; manual sending still works.'],
   AUTO_DAILY_PER_PERSON:['How many automatic first emails each person sends per day.','Higher means faster outreach and more load on each mailbox.'],
-  AUTO_FIT_MIN:['Lowest Fit score that is sent automatically.','Leads below this wait for a person. Together with the next setting it defines the automatic zone.'],
-  AUTO_FIT_MAX:['Highest Fit score that is sent automatically.','Leads above this are held for a person to review before sending, so strong leads get a human check.'],
+  AUTO_FIT_MIN:['Lowest Fit score that is sent automatically.','Keep it equal to the minimum Fit above. Leads below the minimum are never sent.'],
+  AUTO_FIT_MAX:['Highest Fit score that is sent automatically.','Leads above this go to a person for review, so the strongest leads get a human check.'],
   MAX_PER_RUN:['How many due emails the sender picks up each time it runs (every 2 minutes).','Higher is faster but sends in bursts. Lower is gentler.'],
   FOLLOWUP_GAP_DAYS:['Minimum days between one email and the next follow-up to the same lead.','Longer means less pushy and slower follow-up.'],
   MAX_EMAILS:['Most emails (first email plus follow-ups) one lead can receive.','After this number the lead is not emailed again.'],
@@ -5982,6 +6095,66 @@ function setTabHist(){
   }).join('') + '</div>';
 }
 async function setRevert(id){ if(!confirm('Undo this change? The old value is put back and the undo is logged.')) return; try { const r = await setPost({ action:'revert', log_id:id }); showToast('Undone'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ alert('Could not undo:\n' + e.message); } }
+/* ----- tab: Pipeline flow (step by step, in the order a lead travels) ----- */
+const FLOW_LABEL = { AUTO_FIT_MIN:'Auto-send starts at Fit', AUTO_FIT_MAX:'Auto-send stops at Fit (above this = manual review)', FIT_MIN:'Minimum Fit to be sent at all' };
+const FLOW_KEYS = {
+  gate:['AUTO_SWITCH','HOLD_UNCLEAR'],
+  score:['MAX_LEADS_PER_RUN'],
+  fit:['FIT_MIN','AUTO_FIT_MAX'],
+  write:['TARGET_MIN','TARGET_MAX','EMAIL_SUBJECT_MODE','REQUIRE_BRAND'],
+  follow:['FOLLOWUP_AUTO','FOLLOWUP_SHARE','FOLLOWUP_GAPS','MAX_EMAILS','AUTO_MAX_EMAIL_NO']
+};
+function flowRows(keys){
+  const S = SET.data.schema || [], by = {}; S.forEach(r => { by[r.k] = r; });
+  return keys.filter(k => by[k]).map(k => setField(FLOW_LABEL[k] ? Object.assign({}, by[k], { label:FLOW_LABEL[k] }) : by[k])).join('');
+}
+function flowStep(n, title, sub, body, open){
+  return '<details class="fl-step"' + (open === false ? '' : ' open') + '><summary><span class="fl-n">' + n + '</span><span class="fl-t"><b>' + escH(title) + '</b><span class="x-sub">' + escH(sub) + '</span></span></summary><div class="fl-b">' + body + '</div></details>';
+}
+function flowBlk(k, label, sub, dl){
+  const list = blkList(k), changed = SET.draft[k] !== undefined;
+  return '<div class="sf-row' + (changed ? ' ch' : '') + '" style="display:block"><div class="sf-l"><b>' + escH(label) + '</b><div class="x-sub">' + escH(sub) + ' · ' + (list.length ? list.length + ' blocked' : 'none blocked') + '</div></div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">' + list.map((c, i) => '<span class="x-pill red" style="cursor:pointer" title="Click to remove" onclick="blkRemove(\'' + k + '\',' + i + ')">' + escH(c) + ' &times;</span>').join('') + '</div>' +
+    '<div style="display:flex;gap:8px"><input id="blkIn_' + k + '"' + (dl ? ' list="blkDl"' : '') + ' placeholder="Type and press Enter" style="flex:1" onkeydown="if(event.key===\'Enter\'){blkAdd(\'' + k + '\');event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="blkAdd(\'' + k + '\')">Add</button></div></div>';
+}
+function flowBlocklist(){
+  const S = SET.data.schema || [], has = k => S.some(r => r.k === k);
+  let h = '<datalist id="blkDl">' + BLK_COUNTRIES.map(c => '<option value="' + escH(c) + '">').join('') + '</datalist>';
+  h += '<div class="sf-h" style="margin-bottom:6px">Leads that match any list below are skipped here, before they cost scoring or writing. Remove an item and the leads come back by themselves.</div>';
+  BLK_BRANDS.forEach(b => { if(has(b[0])) h += flowBlk(b[0], 'Countries we do not email: ' + b[1], 'each brand has its own list', true); });
+  if(has('BLOCK_BRANDS')) h += flowBlk('BLOCK_BRANDS', 'Brands we do not email', 'e.g. Lush, L\'Occitane. Matches the lead\'s name, brand or website, whole words only', false);
+  else h += '<div class="x-note amber">Brand blocker is not active on the server yet (BLOCK_BRANDS missing in Hub_Settings).</div>';
+  if(has('BLOCK_BUSINESS_TYPES')) h += flowBlk('BLOCK_BUSINESS_TYPES', 'Business types that are not our business', 'e.g. Supermarket, Pharmacy. Matches the lead\'s channel and name. Remove a type when it becomes our business', false);
+  return h;
+}
+function flowFitBand(){
+  const V = SET.data.values || {}, g = k => SET.draft[k] !== undefined ? SET.draft[k] : V[k];
+  const mn = Number(g('FIT_MIN')) || 0, a = Number(g('AUTO_FIT_MIN')) || 0, z = Number(g('AUTO_FIT_MAX')) || 100, on = String(g('AUTO_SEND_ENABLED')).toUpperCase() === 'TRUE';
+  const lo = mn, seg = (w, c, t) => w > 0 ? '<div style="flex:' + w + ';background:' + c + ';padding:8px 6px;text-align:center;font-size:12px;overflow:hidden">' + t + '</div>' : '';
+  let h = '<div class="sf-h" style="margin-bottom:8px">A lead\'s Fit score (0-100) decides what happens to it:</div><div style="display:flex;border-radius:10px;overflow:hidden;border:1px solid var(--border)">' +
+    seg(mn, '#eceeea', '0-' + (mn - 1) + '<br><b>not sent</b>') + (on ? seg(z - lo + 1, '#dff1e4', lo + '-' + z + '<br><b>auto-send</b>') + seg(100 - z, '#fdf0d5', (z + 1) + '-100<br><b>manual review</b>') : seg(101 - mn, '#fdf0d5', mn + '-100<br><b>manual (auto-send is off)</b>')) + '</div>';
+  return h;
+}
+function flowScoreAdv(){
+  const S = SET.data.schema || [], rows = S.filter(r => r.group === 'adv');
+  if(!rows.length) return '';
+  return '<details style="margin-top:12px"><summary class="sf-d" style="cursor:pointer">Advanced scoring weights (leave alone unless scores look wrong)</summary>' + rows.map(setField).join('') + '</details>';
+}
+function setTabFlow(){
+  const S = SET.data.schema || [], used = {}; Object.keys(FLOW_KEYS).forEach(g => FLOW_KEYS[g].forEach(k => { used[k] = 1; }));
+  const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
+  const dash = S.filter(r => r.group === 'dash').map(r => r.k);
+  let h = setWarnHtml() + '<div class="x-note blue">A lead travels through these steps <b>in this order</b>. Each step filters or improves the leads before the next one. Open a step to change its rules.</div>';
+  h += flowStep(1, 'Find and read the website', 'Automatic. Nothing to set.', '<div class="sf-h">New leads are found, then their website is read (plain read first, TinyFish only if that fails). Leads with a dead website stop here as Enrich_Failed. Keys and balances are on the Connections tab.</div>', false);
+  h += flowStep(2, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
+  h += flowStep(3, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
+  h += flowStep(4, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
+  h += flowStep(5, 'Write the email', 'Length, language and the prompts', flowRows(FLOW_KEYS.write) + '<details style="margin-top:12px"><summary class="sf-d" style="cursor:pointer"><b>Email prompts, languages and brand voice</b></summary>' + setTabPrompts() + '</details>', false);
+  h += flowStep(6, 'Send', 'Safety, speed and automatic first emails', flowRows(send), false);
+  h += flowStep(7, 'Follow-up', 'Automatic follow-ups after the first email', flowRows(FLOW_KEYS.follow), false);
+  if(dash.length) h += flowStep(8, 'Dashboard warnings', 'Only changes labels on the dashboard', flowRows(dash), false);
+  return h + setSaveBar();
+}
 /* ----- shell ----- */
 function setDraw(){
   const box = $x('setV11'); if(!box) return;
@@ -5993,7 +6166,7 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ send:setTabSend, senders:setTabSenders, score:setTabScore, prompts:setTabPrompts, status:setTabStatus, hist:setTabHist }[SET.tab])();
+    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, hist:setTabHist }[SET.tab])();
   setBarDraw(); setGrow(box);
 }
 
