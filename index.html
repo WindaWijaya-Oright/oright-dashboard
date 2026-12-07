@@ -2117,6 +2117,52 @@ async function n8nPost(path, body){
   if(data && data.ok === false) throw new Error(data.error || 'Request failed');
   return data || {};
 }
+
+/* ---------- edit / delete lead, edit dates (Hub_Edit_API) ---------- */
+function xFormModal(title, fields, saveLabel, onSave, danger){
+  const old = document.getElementById('xFM'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'xFM'; d.style.cssText = 'position:fixed;inset:0;background:rgba(15,25,20,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const inp = 'width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;box-sizing:border-box';
+  d.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 20px;width:min(460px,100%);max-height:90vh;overflow:auto"><h3 style="margin:0 0 10px;font-size:16px">' + escH(title) + '</h3>' +
+    fields.map((f, i) => f.note ? '<div style="font-size:13px;color:var(--ink-soft);margin:6px 0">' + f.note + '</div>' : '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">' + escH(f.label) + '</label><input id="xFMf' + i + '" type="' + (f.type || 'text') + '" value="' + escH(f.value || '') + '" style="' + inp + '">').join('') +
+    '<div id="xFMerr" style="color:var(--red);font-size:12px;margin-top:8px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="x-btn" id="xFMc">Cancel</button><button class="x-btn p" id="xFMs"' + (danger ? ' style="background:var(--red);border-color:var(--red)"' : '') + '>' + escH(saveLabel) + '</button></div></div>';
+  document.body.appendChild(d);
+  d.querySelector('#xFMc').onclick = () => d.remove();
+  d.querySelector('#xFMs').onclick = async () => { const vals = fields.map((f, i) => f.note ? null : d.querySelector('#xFMf' + i).value); const b = d.querySelector('#xFMs'); b.disabled = true; try { await onSave(vals); d.remove(); } catch(e){ d.querySelector('#xFMerr').textContent = e.message; b.disabled = false; } };
+}
+const toLocalInput = iso => { const t = new Date(iso); if(!iso || isNaN(t)) return ''; const p = n => String(n).padStart(2, '0'); return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + 'T' + p(t.getHours()) + ':' + p(t.getMinutes()); };
+const fromLocalInput = v => { if(!v) return ''; const t = new Date(v); if(isNaN(t)) throw new Error('That date is not valid'); return t.toISOString(); };
+function qLeadEdit(i){
+  const q = HUB.queue.items[i]; if(!q) return; const L = q.lead || {}, c = q.contact || {};
+  const F = [['Name', 'Company name', q.name], ['Country', 'Country', q.country], ['Channel', 'Channel', q.channel], ['Website', 'Website', L.website], ['Contact_Name', 'Contact name', c.name], ['Contact_Title', 'Contact title', c.title], ['Contact_Email', 'Contact email', c.email]];
+  xFormModal('Edit ' + (q.name || 'lead'), F.map(f => ({ label:f[1], value:f[2] || '' })).concat([{ note:'Changes are saved to the lead list. The name is used in the next email draft.' }]), 'Save', async v => {
+    const fields = {}; F.forEach((f, k) => { if(String(v[k] || '').trim() !== String(f[2] || '').trim()) fields[f[0]] = v[k]; });
+    if(!Object.keys(fields).length) throw new Error('Nothing was changed');
+    await n8nPost('/hub-lead-edit', { match_key:q.match_key, fields }); showToast('Lead saved'); hubLoad(true);
+  });
+}
+function qLeadDelete(i){
+  const q = HUB.queue.items[i]; if(!q) return;
+  xFormModal('Delete ' + (q.name || 'lead') + '?', [{ note:'This lead will be removed from the Outreach Hub and from auto-send. The row stays in the lead list marked <b>Deleted</b>, so nothing is lost for good.' }], 'Delete lead', async () => { await n8nPost('/hub-lead-delete', { match_key:q.match_key }); showToast('Lead deleted'); hubLoad(true); }, true);
+}
+function logEditEmail(i){
+  const r = HUB.sent.rows[i]; if(!r) return; const sched = r.status === 'Scheduled';
+  const F = sched ? [['scheduled_at', 'Scheduled to send at', r.scheduled_at]] : [['sent_at', 'Sent at', r.sent_at]];
+  if(!sched) F.push(['scheduled_at', 'Scheduled at (optional)', r.scheduled_at]);
+  xFormModal('Fix date and time', [{ note:'<b>' + escH(r.company || '') + '</b>: ' + escH(r.subject || '') + '<br>Time shown in your computer’s time zone.' + (sched ? '<br><b>This email has not been sent yet. A time in the past makes it go out at once.</b>' : '') }].concat(F.map(f => ({ label:f[1], type:'datetime-local', value:toLocalInput(f[2]) }))), 'Save', async v => {
+    const body = { email_id:r.email_id }; F.forEach((f, k) => { if(v[k + 0 + 0] !== undefined && v[k] !== toLocalInput(f[2])) body[f[0]] = fromLocalInput(v[k]); });
+    if(Object.keys(body).length < 2) throw new Error('Nothing was changed');
+    await n8nPost('/hub-email-dates', body); showToast('Date saved'); hubLoad(true);
+  });
+}
+function logEditTl(idx){
+  const e = (HUB.lead && HUB.lead.events || [])[idx]; if(!e) return;
+  xFormModal('Fix date and time', [{ note:escH(e.title || e.kind) }, { label:'Date and time', type:'datetime-local', value:toLocalInput(e.at) }], 'Save', async v => {
+    const at = fromLocalInput(v[1]); if(!at) throw new Error('Pick a date');
+    if(e.event_id) await n8nPost('/hub-event-date', { event_id:e.event_id, at }); else await n8nPost('/hub-email-dates', { email_id:e.email_id, [/scheduled/i.test(e.title) ? 'scheduled_at' : 'sent_at']: at });
+    showToast('Date saved'); lOpen(HUB.leadKey); hubLoad(true);
+  });
+}
 async function n8nGet(path){
   const res = await fetch(N8N_BASE + path, { cache:'no-store' });
   let data = null; try { data = await res.json(); } catch(e){}
@@ -4134,7 +4180,6 @@ function cpDelCountry(i){ CP.edit.countries.splice(i, 1); cpDraw(); }
 function cpTogSender(u, on){ const s = CP.edit.senders, i = s.indexOf(u); if(on && i < 0) s.push(u); if(!on && i >= 0) s.splice(i, 1); }
 function cpErr(c){
   if(!c.name.trim()) return 'Give the campaign a name.';
-  if(!c.countries.length) return 'Pick at least one country.';
   if(!c.start || !c.end) return 'Set a start and an end date.';
   if(c.end < c.start) return 'The end date is before the start date.';
   if(!c.subject.trim() || !c.body.trim()) return 'Write the subject and the email text.';
@@ -4146,6 +4191,7 @@ function cpErr(c){
 function cpSave(){
   const c = CP.edit; c.subject = $x('cpSub').value; c.body = $x('cpBody').value; c.name = $x('cpName').value; c.start = $x('cpStart').value; c.end = $x('cpEnd').value; c.per_day = Number($x('cpPer').value); c.min_fit = $x('cpFit').value.trim();
   const e = cpErr(c); if(e){ alert(e); return; }
+  if(!c.countries.length && !confirm('No country chosen: this campaign will go to leads in ALL countries (blocked countries are still skipped). Continue?')) return;
   const clean = Object.assign({}, c); delete clean.isNew; clean.min_fit = clean.min_fit === '' ? '' : Number(clean.min_fit);
   const list = (CP.list || []).filter(x => x.id !== c.id).concat([clean]);
   cpPersist(list, 'Campaign: ' + c.name);
@@ -4159,7 +4205,7 @@ function cpForm(){
     row('Name', '<input type="text" id="cpName" value="' + escH(c.name) + '" placeholder="e.g. UK trip, January">') +
     row('Brand', '<select onchange="cpSet(\'brand\',this.value)"><option value="ORIGHT"' + (c.brand === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (c.brand === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>") +
     row('Channel', '<select onchange="cpSet(\'channel\',this.value)"><option value="">All channels of this brand</option>' + chans.map(x => '<option' + (c.channel === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>') +
-    row('Countries', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + c.countries.map((x, i) => '<span class="x-pill blue" style="cursor:pointer" onclick="cpDelCountry(' + i + ')">' + escH(x) + ' &times;</span>').join('') + '</div><div style="display:flex;gap:8px"><input type="text" id="cpCtry" list="blkDl2" placeholder="Type or pick, Enter to add" onkeydown="if(event.key===\'Enter\'){cpAddCountry();event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="cpAddCountry()">Add</button></div><datalist id="blkDl2">' + BLK_COUNTRIES.map(x => '<option value="' + escH(x) + '">').join('') + '</datalist>', 'Only leads in these countries, never contacted before.') +
+    row('Countries', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + c.countries.map((x, i) => '<span class="x-pill blue" style="cursor:pointer" onclick="cpDelCountry(' + i + ')">' + escH(x) + ' &times;</span>').join('') + '</div><div style="display:flex;gap:8px"><input type="text" id="cpCtry" list="blkDl2" placeholder="Type or pick, Enter to add" onkeydown="if(event.key===\'Enter\'){cpAddCountry();event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="cpAddCountry()">Add</button></div><datalist id="blkDl2">' + BLK_COUNTRIES.map(x => '<option value="' + escH(x) + '">').join('') + '</datalist>', 'Leave empty to send to every country (countries on your blocked list are still skipped). Add countries to limit it.') +
     row('Dates', '<div style="display:flex;gap:8px;align-items:center"><input type="date" id="cpStart" value="' + escH(c.start) + '"> to <input type="date" id="cpEnd" value="' + escH(c.end) + '"></div>', 'Taiwan dates, the end date included. After it the leads go back to the normal flow by themselves.') +
     row('Senders', (people.length ? people.map(u => '<label class="sf-sw"><input type="checkbox"' + (c.senders.indexOf(u) >= 0 ? ' checked' : '') + ' onchange="cpTogSender(\'' + escH(u) + '\',this.checked)"><span></span>' + escH(SENDER_SHORT[u] || u) + '</label>').join('') : '<span class="sf-d">No active senders for this brand.</span>'), 'Nobody ticked = everyone of this brand who has auto-send on.') +
     row('Emails per person per day', '<input type="number" id="cpPer" min="1" max="50" value="' + escH(c.per_day) + '">', 'Counts inside the normal daily number of auto-send, it is not extra.') +
@@ -4174,7 +4220,7 @@ function cpDraw(){
   if(!CP.loaded){ box.innerHTML = '<div class="x-empty">Loading…</div>'; return; }
   if(CP.err){ box.innerHTML = '<div class="x-note amber">' + escH(CP.err.message || String(CP.err)) + '</div><button class="x-btn" onclick="cpLoad()">Try again</button>'; return; }
   if(CP.edit){ box.innerHTML = cpForm(); setGrow(box); return; }
-  let h = '<div class="x-note blue">A seasonal campaign sends <b>your own template</b> (not AI) to leads that were never contacted, in the countries and dates you choose. It shares the daily number of auto-send, and auto-send must be ON. When the end date passes, those leads are back in the normal flow.</div>';
+  let h = '<div class="x-note blue">A seasonal campaign sends <b>your own template</b> (not AI) to leads that were never contacted, in the countries and dates you choose. You can run several campaigns at the same time: each has its own per-day number, all share the daily quota of each person, and a lead goes to the first matching campaign in the list. It shares the daily number of auto-send, and auto-send must be ON. When the end date passes, those leads are back in the normal flow.</div>';
   const L = CP.list || [];
   h += '<div style="margin:12px 0"><button class="x-btn p" onclick="cpNew()">+ New campaign</button></div>';
   if(!L.length) h += '<div class="x-empty">No campaigns yet.</div>';
@@ -4672,7 +4718,7 @@ function hubQueueRows(){
     const q = r.q, c = r.c, low = !!q.below_min;
     let div = ''; if(r.first && low && !seenLow && ix > 0 && F.sort === 'fit' && FM) div = '<tr class="qdiv"><td colspan="7">Below Fit ' + FM + ' · lower priority. Still ready to write if it makes sense.</td></tr>';
     if(r.first && low) seenLow = true;
-    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r"><button class="x-btn p" style="padding:5px 12px">Write</button></td></tr>';
+    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r" style="white-space:nowrap"><button class="x-btn p" style="padding:5px 12px">Write</button>' + (r.first ? '<span onclick="event.stopPropagation()" style="margin-left:6px"><button class="x-btn" style="padding:5px 9px" title="Edit this lead" onclick="qLeadEdit(' + r.i + ')">Edit</button> <button class="x-btn" style="padding:5px 9px;color:var(--red)" title="Remove this lead from outreach" onclick="qLeadDelete(' + r.i + ')">Delete</button></span>' : '') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="x-empty">No lead matches these filters. Press Reset.</td></tr>';
 }
 HUB.sf = HUB.sf || { sender:'', from:'', to:'', q:'' };
@@ -4708,7 +4754,7 @@ function hubDrawSent(){
     '<label style="display:flex;flex-direction:column;font-size:11px;color:var(--ink-faint);gap:3px">Search<input ' + inp + ' placeholder="Company, email, subject" value="' + escH(F.q) + '" onchange="sfSet(\'q\', this.value)"></label>' +
     '<div style="margin-left:auto;font-size:12.5px;color:var(--ink-faint)">Showing <b>' + rows.length + '</b> of ' + all.length + ' emails' + (F.from || F.to ? ' · ' + escH(F.from || '…') + ' to ' + escH(F.to || '…') : '') + ' · sent today: <b>' + nToday + '</b></div></div>';
   const by = {}; ROSTER_USERS.forEach(u => { by[u] = { n:0, cos:new Set(), rep:0, bnc:0 }; }); rows.forEach(r => { if(!isSentRow(r)) return; const s = senderNorm(r.sent_by) || '(not recorded)'; (by[s] = by[s] || { n:0, cos:new Set(), rep:0, bnc:0 }); by[s].n++; by[s].cos.add(r.match_key); if(r.replied_at) by[s].rep++; if(r.bounced_at) by[s].bnc++; });
-  const keys = ROSTER_USERS.slice();   // exactly the 5 people, always shown (even with 0); emails without a recorded sender are not listed here
+  const keys = (F.sender && ROSTER_USERS.includes(F.sender)) ? [F.sender] : (F.sender === '__none' ? [] : ROSTER_USERS.slice());   // chosen person only; otherwise the 5 people (even with 0)
   if(keys.length) h += '<div class="x-panel" style="padding:10px 14px;margin-bottom:12px"><table class="x-tbl"><thead><tr><th>Sender</th><th class="r">Emails sent</th><th class="r">Companies</th><th class="r">Replied</th><th class="r">Bounced</th></tr></thead><tbody>' + keys.map(s => '<tr><td><b>' + escH(senderShow(s)) + '</b></td><td class="r">' + by[s].n + '</td><td class="r">' + by[s].cos.size + '</td><td class="r">' + by[s].rep + '</td><td class="r">' + by[s].bnc + '</td></tr>').join('') + '</tbody></table></div>';
   h += '<div class="x-grid x-g6">' + k('Sent', T.sent, 'delivered to the server') + k('Scheduled', T.scheduled, 'waiting to go out') + k('Bounced', T.bounced, sent ? xPct(T.bounced || 0, sent) + '% of sent' : '') + k('Replied', T.replied, sent ? xPct(T.replied || 0, sent) + '% of sent' : '') + k('Clicked', T.clicked, 'a link in the signature') + k('Failed', T.failed, 'could not be sent') + '</div>';
   const late = rows.filter(r => r.status === 'Scheduled' && r.scheduled_at && Date.now() - new Date(r.scheduled_at).getTime() > 10 * 60000);
@@ -4716,7 +4762,7 @@ function hubDrawSent(){
   h += '<div class="x-note blue">Clicks are counted only for people (clicks within seconds of sending are ignored, since mail scanners open links). Opens are not tracked: they are unreliable and inflated by Apple Mail privacy.</div>';
   if(!all.length) h += '<div class="x-panel"><div class="x-empty"><b>No emails yet.</b><br>Sent and scheduled emails show up here with their status.</div></div>';
   else if(!rows.length) h += '<div class="x-panel"><div class="x-empty"><b>No emails match these filters.</b><br>Change the dates or sender.</div></div>';
-  else h += '<div class="x-panel"><table class="x-tbl"><thead><tr><th>Company / to</th><th>Subject</th><th>Sent by</th><th>Status</th><th>When</th><th class="r">Clicks</th><th></th></tr></thead><tbody>' + view.map(({ r, i }) => '<tr class="row" onclick="lOpen(HUB.sent.rows[' + i + '].match_key)"><td><b>' + escH(r.company) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(r.to_email) + '</div></td><td>' + escH(r.subject) + '</td><td>' + (r.sent_by ? '<b>' + escH(senderShow(senderNorm(r.sent_by) || r.sent_by)) + '</b>' : '<span style="color:var(--ink-faint)">—</span>') + (r.reply_to ? '<div style="color:var(--ink-faint);font-size:11px">' + escH(r.reply_to) + '</div>' : '') + '</td><td><span class="x-pill ' + statusColor(r.status) + '">' + escH(r.status) + '</span>' + (r.failure_reason ? '<div style="color:var(--red);font-size:11.5px;max-width:240px">' + escH(r.failure_reason) + '</div>' : '') + '</td><td>' + (r.status === 'Scheduled' ? 'for ' + xDate(r.scheduled_at) : xDate(r.sent_at)) + '</td><td class="r">' + (r.clicks || 0) + (r.clicks ? '<div style="text-align:right">' + (xClickChips(r.click_links) || '<span style="color:var(--ink-faint);font-size:11.5px">link not recorded</span>') + '</div>' : '') + '</td><td class="r" onclick="event.stopPropagation()">' + (r.status === 'Sent' ? '<button class="x-btn" style="padding:4px 9px;font-size:11.5px" title="The email came back undeliverable" onclick="hubBounce(' + i + ')">Mark bounced</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>';
+  else h += '<div class="x-panel"><table class="x-tbl"><thead><tr><th>Company / to</th><th>Subject</th><th>Sent by</th><th>Status</th><th>When</th><th class="r">Clicks</th><th></th></tr></thead><tbody>' + view.map(({ r, i }) => '<tr class="row" onclick="lOpen(HUB.sent.rows[' + i + '].match_key)"><td><b>' + escH(r.company) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(r.to_email) + '</div></td><td>' + escH(r.subject) + '</td><td>' + (r.sent_by ? '<b>' + escH(senderShow(senderNorm(r.sent_by) || r.sent_by)) + '</b>' : '<span style="color:var(--ink-faint)">—</span>') + (r.reply_to ? '<div style="color:var(--ink-faint);font-size:11px">' + escH(r.reply_to) + '</div>' : '') + '</td><td><span class="x-pill ' + statusColor(r.status) + '">' + escH(r.status) + '</span>' + (r.failure_reason ? '<div style="color:var(--red);font-size:11.5px;max-width:240px">' + escH(r.failure_reason) + '</div>' : '') + '</td><td>' + (r.status === 'Scheduled' ? 'for ' + xDate(r.scheduled_at) : xDate(r.sent_at)) + '</td><td class="r">' + (r.clicks || 0) + (r.clicks ? '<div style="text-align:right">' + (xClickChips(r.click_links) || '<span style="color:var(--ink-faint);font-size:11.5px">link not recorded</span>') + '</div>' : '') + '</td><td class="r" onclick="event.stopPropagation()">' + (r.status === 'Sent' ? '<button class="x-btn" style="padding:4px 9px;font-size:11.5px" title="The email came back undeliverable" onclick="hubBounce(' + i + ')">Mark bounced</button> ' : '') + '<button class="x-btn" style="padding:4px 9px;font-size:11.5px" title="Fix the date and time" onclick="logEditEmail(' + i + ')">Edit time</button></td></tr>').join('') + '</tbody></table></div>';
   el.innerHTML = h;
 }
 const SIGNAL = { hot:['red', 'Hot'], active:['purple', 'Active'], followup:['amber', 'Follow up'], warm:['blue', 'Warm'], waiting:['grey', 'Waiting'], cold:['grey', 'Cold'], bounced:['red', 'Bounced'], closed:['grey', 'Closed'] };
@@ -5127,7 +5173,7 @@ function lDraw(){
     nurture:[['revisit_date','Revisit on'],['note','Note']] };
   $x('lTl').innerHTML = ev.length ? '<div class="x-tl">' + ev.map(e => {
     const k = ['out', 'in', 'note', 'stage'].includes(e.kind) ? e.kind : 'stage', meta = e.meta || {}, rows = (KV[e.kind] || []).filter(p => meta[p[0]] != null && String(meta[p[0]]).trim() !== '');
-    return '<div class="x-ev ' + k + '"><div class="m">' + xDate(e.at) + '</div><div class="t">' + escH(e.title || e.kind) + '</div>' + (e.click_links && Object.keys(e.click_links).length ? '<div style="margin-top:4px">' + xClickChips(e.click_links) + '</div>' : '') + (e.subject ? '<div style="color:var(--ink-soft);font-size:12px">Subject: ' + escH(e.subject) + '</div>' : '') + (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '') + (rows.length ? '<div class="kv">' + rows.map(p => '<span>' + p[1] + '</span><span>' + escH(meta[p[0]]) + '</span>').join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="x-empty">Nothing recorded for this lead yet.</div>';
+    return '<div class="x-ev ' + k + '"><div class="m">' + xDate(e.at) + ((e.event_id || e.email_id) ? ' <a href="#" style="font-size:11px;margin-left:6px" onclick="logEditTl(' + (HUB.lead.events || []).indexOf(e) + ');return false">edit date</a>' : '') + '</div><div class="t">' + escH(e.title || e.kind) + '</div>' + (e.click_links && Object.keys(e.click_links).length ? '<div style="margin-top:4px">' + xClickChips(e.click_links) + '</div>' : '') + (e.subject ? '<div style="color:var(--ink-soft);font-size:12px">Subject: ' + escH(e.subject) + '</div>' : '') + (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '') + (rows.length ? '<div class="kv">' + rows.map(p => '<span>' + p[1] + '</span><span>' + escH(meta[p[0]]) + '</span>').join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="x-empty">Nothing recorded for this lead yet.</div>';
 }
 function lAddMenu(){
   recReset();
@@ -5790,7 +5836,7 @@ function setGroupHtml(groups){
 function setSaveBar(){
   return '<div class="sf-bar" id="setBar" style="display:none"><span class="n"></span><input id="setNote" placeholder="Why? (saved in Change history)"><div id="setLive" style="display:none" class="sf-live">Real emails will be able to go to real leads. Type <b>GO LIVE</b> to confirm: <input id="setConfirm" placeholder="GO LIVE"></div><button class="x-btn" onclick="setDiscard()">Discard</button><button class="x-btn p" id="setSaveBtn" onclick="setSave()">Save changes</button></div>';
 }
-function setWarnHtml(){ return ((SET.data.warnings) || []).map(w => '<div class="x-note amber">' + escH(w) + '</div>').join(''); }
+function setWarnHtml(){ return ((SET.data.warnings) || []).filter(w => !/threshold/i.test(w)).map(w => '<div class="x-note amber">' + escH(w) + '</div>').join(''); }
 /* ----- tab: sending & safety / scoring ----- */
 /* ----- blocked countries per brand (keys BLOCK_COUNTRIES_ORIGHT / BLOCK_COUNTRIES_PRO in Hub_Config; enforced in Send now and in the scheduled sender) ----- */
 const BLK_COUNTRIES = ["Afghanistan","Albania","Algeria","Argentina","Armenia","Australia","Austria","Azerbaijan","Bahrain","Bangladesh","Belarus","Belgium","Bolivia","Bosnia and Herzegovina","Brazil","Brunei","Bulgaria","Cambodia","Canada","Chile","China","Colombia","Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark","Dominican Republic","Ecuador","Egypt","Estonia","Ethiopia","Finland","France","Georgia","Germany","Ghana","Greece","Guatemala","Hong Kong","Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Japan","Jordan","Kazakhstan","Kenya","Kuwait","Laos","Latvia","Lebanon","Lithuania","Luxembourg","Macau","Malaysia","Malta","Mexico","Moldova","Mongolia","Morocco","Myanmar","Nepal","Netherlands","New Zealand","Nigeria","Norway","Oman","Pakistan","Panama","Paraguay","Peru","Philippines","Poland","Portugal","Qatar","Romania","Russia","Saudi Arabia","Serbia","Singapore","Slovakia","Slovenia","South Africa","South Korea","Spain","Sri Lanka","Sweden","Switzerland","Syria","Taiwan","Thailand","Turkey","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Venezuela","Vietnam","Yemen"];
@@ -6057,7 +6103,7 @@ function setMapHtml(){
   let h = '<div class="x-panel" style="margin-top:14px"><h3>Which language for which country</h3><div class="x-sub">A country with no language gets English only. Pick from the languages you have added.</div><div class="pm-map">';
   h += countries.map(c => '<label>' + escH(c) + '</label><select data-c="' + escH(c) + '" class="lmSel"><option value="">English only</option>' + loc.map(o => '<option' + (lm[c] === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>').join('') || '<div class="sf-d">No countries yet.</div>';
   h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'EMAIL_LOCALE_MAP\')">Save language map</button></div></div>';
-  const chans = (SET.data.channels || []).map(c => c.Channel);
+  const chans = Array.from(new Set((SET.data.channels || []).map(c => c.Channel)));
   h += '<div class="x-panel" style="margin-top:14px"><h3>Default brand for each channel</h3><div class="x-sub">Used when a lead has no brand of its own. A lead can always be moved to the other brand from its panel.</div><div class="pm-map">';
   h += chans.map(c => '<label>' + escH(c) + '</label><select data-c="' + escH(c) + '" class="bcSel"><option value="">No default</option>' + Object.keys(P.brands || {}).map(b => '<option value="' + b + '"' + (bc[c] === b ? ' selected' : '') + '>' + escH(P.brands[b]) + '</option>').join('') + '</select>').join('');
   h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'BRAND_BY_CHANNEL\')">Save brand defaults</button></div></div>';
@@ -6109,7 +6155,7 @@ function flowRows(keys){
   return keys.filter(k => by[k]).map(k => setField(FLOW_LABEL[k] ? Object.assign({}, by[k], { label:FLOW_LABEL[k] }) : by[k])).join('');
 }
 function flowStep(n, title, sub, body, open){
-  return '<details class="fl-step"' + (open === false ? '' : ' open') + '><summary><span class="fl-n">' + n + '</span><span class="fl-t"><b>' + escH(title) + '</b><span class="x-sub">' + escH(sub) + '</span></span></summary><div class="fl-b">' + body + '</div></details>';
+  return '<details class="fl-step"' + (open === false ? '' : ' open') + '><summary><span class="fl-t"><b>' + escH(title) + '</b><span class="x-sub">' + escH(sub) + '</span></span></summary><div class="fl-b">' + body + '</div></details>';
 }
 function flowBlk(k, label, sub, dl){
   const list = blkList(k), changed = SET.draft[k] !== undefined;
@@ -6140,19 +6186,24 @@ function flowScoreAdv(){
   if(!rows.length) return '';
   return '<details style="margin-top:12px"><summary class="sf-d" style="cursor:pointer">Advanced scoring weights (leave alone unless scores look wrong)</summary>' + rows.map(setField).join('') + '</details>';
 }
+function emailSection(){
+  const P = (SET.data.prompts || {});
+  return '<div class="fl-h" style="border-top:0;margin-top:0">Email prompts</div><div class="sf-h">The text the AI follows to write each email is set per person and per channel. The email body follows that prompt; only the greeting, signature, facts check and the safety rules are fixed by the system.</div><div class="sf-act" style="margin:8px 0 4px"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email Prompts</button></div>' +
+    '<div class="fl-h">Length, subject and brand</div>' + flowRows(FLOW_KEYS.write) +
+    '<div class="fl-h">Language and default brand</div>' + setMapHtml() +
+    '<div class="fl-h">Follow-up emails</div>' + flowRows(FLOW_KEYS.follow);
+}
 function setTabFlow(){
   const S = SET.data.schema || [], used = {}; Object.keys(FLOW_KEYS).forEach(g => FLOW_KEYS[g].forEach(k => { used[k] = 1; }));
   const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
   const dash = S.filter(r => r.group === 'dash').map(r => r.k);
-  let h = setWarnHtml() + '<div class="x-note blue">A lead travels through these steps <b>in this order</b>. Each step filters or improves the leads before the next one. Open a step to change its rules.</div>';
-  h += flowStep(1, 'Find and read the website', 'Automatic. Nothing to set.', '<div class="sf-h">New leads are found, then their website is read (plain read first, TinyFish only if that fails). Leads with a dead website stop here as Enrich_Failed. Keys and balances are on the Connections tab.</div>', false);
-  h += flowStep(2, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
-  h += flowStep(3, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
-  h += flowStep(4, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
-  h += flowStep(5, 'Write the email', 'Length, language and the prompts', flowRows(FLOW_KEYS.write) + '<details style="margin-top:12px"><summary class="sf-d" style="cursor:pointer"><b>Email prompts, languages and brand voice</b></summary>' + setTabPrompts() + '</details>', false);
-  h += flowStep(6, 'Send', 'Safety, speed and automatic first emails', flowRows(send), false);
-  h += flowStep(7, 'Follow-up', 'Automatic follow-ups after the first email', flowRows(FLOW_KEYS.follow), false);
-  if(dash.length) h += flowStep(8, 'Dashboard warnings', 'Only changes labels on the dashboard', flowRows(dash), false);
+  let h = setWarnHtml() + '<div class="x-note blue">A lead goes through these steps in this order. Open a step to change its rules.</div>';
+  h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
+  h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
+  h += flowStep(3, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
+  h += flowStep(4, 'Email', 'Everything about the email itself: prompts, length, language, brand and follow-ups', emailSection(), false);
+  h += flowStep(5, 'Send', 'Safety, speed and automatic first emails', flowRows(send), false);
+  if(dash.length) h += flowStep(6, 'Dashboard warnings', 'Only changes labels on the dashboard', flowRows(dash), false);
   return h + setSaveBar();
 }
 /* ----- shell ----- */
