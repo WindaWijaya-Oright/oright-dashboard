@@ -1777,14 +1777,14 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
       <div class="mi-tabs">
         <div class="mi-tab active" data-set="v11" onclick="showSetTab('v11')">Controls</div>
-        <div class="mi-tab" data-set="prompts" onclick="showSetTab('prompts')">Email Prompts</div>
+        <div class="mi-tab" data-set="prompts" onclick="showSetTab('prompts')">Email</div>
       </div>
 
       <!-- CONTROLS (v11) -->
       <div class="set-page active" id="set-v11"><div id="setV11"></div></div>
 
       <!-- EMAIL PROMPTS (Prompt_API) + FACTS & OFFER (Facts_API), one tab with two sections -->
-      <div class="set-page" id="set-prompts" style="display:none;"><div id="prSwitch"></div><div id="prRoot"></div><div id="faRoot" style="display:none;"></div></div>
+      <div class="set-page" id="set-prompts" style="display:none;"><div id="emSet" style="margin-bottom:18px"></div><div id="prSwitch"></div><div id="prRoot"></div><div id="faRoot" style="display:none;"></div></div>
 
       <!-- SEARCH KEYWORDS -->
       <div class="set-page" id="set-keywords" style="display:none;">
@@ -3465,8 +3465,9 @@ function showSetTab(name){
   document.querySelector('.mi-tab[data-set="'+name+'"]').classList.add('active');
   document.querySelectorAll('.set-page').forEach(p=>p.style.display='none');
   document.getElementById('set-'+name).style.display='block';
+  SET.em = name === 'prompts';
   if(name==='v11') setLoad();
-  if(name==='prompts') prSubDraw();
+  if(name==='prompts'){ prSubDraw(); if(!SET.data) setLoad(); else setDraw(); }
 }
 
 let currentPromptType='personal', currentFu=1, currentChannel='distributor', currentTier='oright', currentEsg='high';
@@ -4775,10 +4776,18 @@ function dbRender(){
       '<td>' + b.found + ' companies found, <b>' + b.fresh + '</b> new</td><td style="font-size:12px;color:var(--ink-soft)">' + (b.last ? escH(String(b.last).slice(0, 10)) : 'not yet') + '</td>' +
       '<td class="r" style="white-space:nowrap"><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'' + (b.active ? 'pause' : 'activate') + '\',\'' + q + '\')">' + (b.active ? 'Pause' : 'Resume') + '</button> <button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'remove\',\'' + q + '\')">Remove</button></td></tr>';
   }).join('');
+  const sugL = (DB.data && DB.data.suggested) || [];
+  const sug = sugL.length ? '<div class="x-panel" style="margin:12px 0 0"><div style="font-weight:600;font-size:13px;margin-bottom:4px">Suggested brands from your own distributors</div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5">These professional hair brands show up often in the product lists of distributors already in Leads. Add one and the scraper looks for its distributors in every country. Nothing is searched until you add it.</div>' +
+    sugL.map(b => { const q = b.brand.replace(/\\/g, '\\\\').replace(/'/g, "\\'"); return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #EEF0E8"><div style="flex:1"><b>' + escH(b.brand) + '</b> <span style="font-size:12px;color:var(--ink-soft)">' + escH(b.info || '') + '</span></div><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbSug(\'activate\',\'' + q + '\')">Add to search</button><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbSug(\'remove\',\'' + q + '\')">Dismiss</button></div>'; }).join('') + '</div>' : '';
+  const lanes = '<div style="margin:10px 0 4px;font-size:12px;color:var(--ink-soft)">Other ways the system finds distributors (they also run by themselves every night):</div><div class="li-bar" style="margin-bottom:6px">' +
+    '<button class="li-chip" onclick="dbLane(\'local\')" title="Searches in the local language of each country (German, French, Spanish, Arabic, Japanese and more)">Local-language search now</button>' +
+    '<button class="li-chip" onclick="dbLane(\'assoc\')" title="Reads trade association member directories per country">Associations now</button>' +
+    '<button class="li-chip" onclick="dbLane(\'fair\')" title="Reads exhibitor lists of big beauty trade fairs">Trade fairs now</button>' +
+    '<button class="li-chip" onclick="dbSnow()" title="Looks at the brands your distributors already carry and suggests new brands to search">Find more brands</button></div>';
   box.innerHTML = '<div class="li-note">Add the brands whose distributors you want to find. The scraper searches each brand in every country except China and Taiwan, a few countries every hour overnight (Taiwan time), and starts again from the top when it reaches the end. New companies appear in Leads as <b>Distributor</b>. Pausing keeps the history; Remove hides the brand.</div>' +
     '<div class="li-bar"><input class="ld-input" id="dbName" style="max-width:300px" placeholder="Brand name, e.g. Kevin Murphy" onkeydown="if(event.key===\'Enter\')dbAdd()"><button class="btn-primary" style="flex:none;width:auto;padding:8px 16px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAdd()">Add brand</button>' +
     '<button class="li-chip" onclick="dbRun()" title="Searches 12 brand and country pairs now instead of waiting for the next hourly run">Search now</button><button class="li-chip" onclick="dbLoad()">Reload</button></div>' +
-    (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') +
+    (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') + lanes + sug +
     (rows ? '<div class="x-panel" style="padding:0;overflow:auto"><table class="x-tbl"><thead><tr><th>Brand</th><th>Status</th><th>Progress</th><th>Result</th><th>Last search</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">No brands yet. Add the first one above.</div>');
 }
 async function dbAdd(){
@@ -4800,6 +4809,22 @@ async function dbAct(action, brand){
 async function dbRun(){
   try { await fetch(N8N_BASE.replace(/\/$/, '') + '/distributor-country-kick', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({ max:12 }) }); DB.msg = 'Search started. It takes several minutes; press Reload later to see the progress.'; }
   catch(e){ DB.msg = 'Could not start the search: ' + e.message; }
+  dbRender();
+}
+async function dbSug(action, brand){
+  if(DB.busy) return; DB.busy = true; DB.msg = ''; dbRender();
+  try { await n8nPost('/dist-brands-save', { action, brand }); DB.msg = action === 'activate' ? brand + ' added. It is searched from the next hourly run tonight, or press Search now.' : brand + ' dismissed.'; DB.busy = false; await dbLoad(); return; }
+  catch(e){ DB.msg = 'Could not save: ' + e.message + '. Nothing changed.'; }
+  DB.busy = false; dbRender();
+}
+async function dbLane(lane){
+  try { await fetch(N8N_BASE.replace(/\/$/, '') + '/distributor-country-kick', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({ lane }) }); DB.msg = 'Search started (' + lane + '). It takes several minutes; new companies appear in Leads as Distributor.'; }
+  catch(e){ DB.msg = 'Could not start the search: ' + e.message; }
+  dbRender();
+}
+async function dbSnow(){
+  try { await fetch(N8N_BASE.replace(/\/$/, '') + '/distributor-snowball-kick', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:'{}' }); DB.msg = 'Looking through your distributors for new brands. Press Reload in a few minutes to see the suggestions.'; }
+  catch(e){ DB.msg = 'Could not start: ' + e.message; }
   dbRender();
 }
 function hubSafetyHTML(Q){
@@ -5479,7 +5504,7 @@ const recRunning = () => !!(REC.job && REC.job.running);
 function recHTML(){
   return '<label class="f">Meeting recording (optional)</label><input type="file" id="fRec" accept=".m4a,.mp3,.wav,.mp4" onchange="recPick()">' +
     '<label class="x-consent"><input type="checkbox" id="fConsent"><span>All attendees agreed to be recorded and to have the recording transcribed by AI</span></label>' +
-    '<div id="fKeyBox" style="display:none"><label class="f">Team key</label><input type="password" id="fKey" autocomplete="off" placeholder="Same key as Settings > Email Prompts"></div>' +
+    '<div id="fKeyBox" style="display:none"><label class="f">Team key</label><input type="password" id="fKey" autocomplete="off" placeholder="Same key as Settings > Email"></div>' +
     '<div style="display:flex;gap:8px;margin-top:8px"><button class="x-btn" id="fRecBtn" onclick="recStart()">Transcribe recording</button><button class="x-btn" id="fRecStop" onclick="recStop()" style="display:none">Stop</button></div>' +
     '<div id="fRecState" aria-live="polite"></div>';
 }
@@ -5961,7 +5986,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['keys','API Keys'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -5975,7 +6000,7 @@ function setUnlock(){
   const v = ($x('setTokIn').value || '').trim(); if(!v) return; lsSet('oright_admin_token', v); setLoad();
 }
 function setLock(){ lsSet('oright_admin_token', null); setLoad(); }
-function setTab(t){ SET.tab = t; setDraw(); }
+function setTab(t){ SET.tab = t; setDraw(); if(t === 'keys' && !KEYS.data && !KEYS.busy) keysLoad(); }
 function setField(r, v){
   const id = 'sf_' + r.k, cur = (SET.data.values || {})[r.k], dv = SET.draft[r.k] !== undefined ? SET.draft[r.k] : cur, changed = SET.draft[r.k] !== undefined && String(SET.draft[r.k]) !== String(cur);
   let inp;
@@ -6023,7 +6048,8 @@ function setGroupHtml(groups){
   });
   return h;
 }
-function setSaveBar(){
+function setSaveBar(force){
+  if(SET.em && !force) return '';   /* the Email tab owns the save bar while it is open, so the page never holds two */
   return '<div class="sf-bar" id="setBar" style="display:none"><span class="n"></span><input id="setNote" placeholder="Why? (saved in Change history)"><div id="setLive" style="display:none" class="sf-live">Real emails will be able to go to real leads. Type <b>GO LIVE</b> to confirm: <input id="setConfirm" placeholder="GO LIVE"></div><button class="x-btn" onclick="setDiscard()">Discard</button><button class="x-btn p" id="setSaveBtn" onclick="setSave()">Save changes</button></div>';
 }
 function setWarnHtml(){ return ((SET.data.warnings) || []).filter(w => !/threshold/i.test(w)).map(w => '<div class="x-note amber">' + escH(w) + '</div>').join(''); }
@@ -6094,13 +6120,17 @@ function sndAddSave(){
   const g = i => ($x(i).value || '').trim();
   const full = g('snFull'), first = g('snFirst') || full.split(/\s+/)[0] || '', brand = g('snBrand');
   const lk = sndLookFrom(brand, '');
-  sndSave(Object.assign({ Sender_ID:(g('snId') || full).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), Full_Name:full, First_Name:first, Brand:brand, Reply_To:g('snMail'), Sig_Name:g('snSig') || full, Sig_Title:g('snTitle'), Sig_Mobile:g('snMob'), Active:'TRUE', Auto_Enabled:'FALSE', Auto_Daily_Quota:5 }, lk.look));
+  sndSave(Object.assign({ Sender_ID:(g('snId') || full).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), Full_Name:full, First_Name:first, Brand:brand, Reply_To:g('snMail'), Sig_Name:g('snSig') || full, Sig_Title:g('snTitle'), Sig_Mobile:g('snMob'), Active:'TRUE', Removed:'FALSE', Auto_Enabled:'FALSE', Auto_Daily_Quota:5 }, lk.look));
 }
 function sndBrandChange(id, el){
   const nb = el.value, lk = sndLookFrom(nb, id);
   const msg = 'Move ' + id + ' to ' + (nb === 'PRO' ? "O'right PRO" : "O'right") + '?\n\nTheir leads and prompts follow the new brand from now on.' + (lk.mate ? '\nThe signature look (company, address, logo, website, Instagram) is copied from ' + lk.mate.Full_Name + ' so the emails carry the right brand. Name, title and mobile stay as they are.' : '\nNo colleague of that brand has a signature yet, so open Signature and fill the company, address and logo yourself.');
   if(!confirm(msg)){ setDraw(); return; }
   sndSave({ Sender_ID:id, Brand:nb, ...lk.look });
+}
+function sndDelete(id){
+  const r = (SND.rows || []).find(x => x.Sender_ID === id), nm = (r && r.Full_Name) || id;
+  sndSave({ Sender_ID:id, Active:'FALSE', Auto_Enabled:'FALSE', Removed:'TRUE' }, 'Delete ' + nm + '?\n\nThey disappear from this list, from the sender pickers and from auto-send. Emails already sent and their history stay as they are.\nTo bring them back later, use + Add sender with the same ID.');
 }
 function sndOpen(id){ SND.open = SND.open === id ? null : id; setDraw(); }
 function sndSigSave(id){
@@ -6113,7 +6143,7 @@ function sndSigForm(r){
   const f = (k, label, ph, area) => '<label class="sf-lb">' + label + '</label>' + (area ? '<textarea id="sg_' + k + '" class="body-textarea" style="min-height:70px">' + escH(String(r[k] || '').split('|').join('\n')) + '</textarea>' : '<input type="text" id="sg_' + k + '" value="' + escH(r[k] || '') + '" placeholder="' + escH(ph || '') + '" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px">');
   const lines = String(r.Sig_Address || '').split('|').filter(Boolean);
   const prev = '<div style="border:1px solid var(--border);border-radius:12px;padding:14px;background:#fff;font-family:Arial,sans-serif;color:#555;font-size:13px;line-height:1.5">' + (r.Logo_URL ? '<img src="' + escH(r.Logo_URL) + '" alt="logo" style="width:120px;display:block;margin-bottom:8px" onerror="this.outerHTML=\'<div class=sf-h>(logo link does not open)</div>\'">' : '<div class="sf-h">(no logo)</div>') + '<div style="font-size:15px">' + escH(r.Sig_Name || r.Full_Name) + '</div><div>' + escH(r.Sig_Title || '') + '</div><div>' + escH(r.Sig_Company || '') + '</div><div>M: ' + escH(r.Sig_Mobile || '') + ' &nbsp; T: ' + escH(r.Sig_Tel || '') + '</div>' + lines.map(l => '<div>' + escH(l) + '</div>').join('') + '<div>' + escH(r.Reply_To || '') + '</div></div>';
-  return '<tr><td colspan="7" style="background:#F7F9F2"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:18px;padding:6px 0"><div>' +
+  return '<tr><td colspan="5" style="background:#F7F9F2"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:18px;padding:6px 0"><div>' +
     f('Full_Name', 'Full name (shown in the dashboard)') + f('Sig_Name', 'Name in the signature') + f('Sig_Title', 'Title in the signature') + f('Sig_Mobile', 'Mobile') + f('Sig_Tel', 'Office phone') + f('Sig_Company', 'Company line') + f('Sig_Address', 'Address (one line per row)', '', true) + f('Logo_URL', 'Logo link (public https link to the image)') + f('Website_URL', 'Website link') + f('Instagram_URL', 'Instagram link') + f('Sign_Off', 'Sign-off (e.g. Warm regards)') +
     '<div class="sf-act"><button class="x-btn p" onclick="sndSigSave(\'' + escH(r.Sender_ID) + '\')">Save signature</button><button class="x-btn" onclick="SND.open=null;setDraw()">Close</button></div><div class="sf-h">Changes apply to emails written from now on. Emails already scheduled keep the old signature.</div></div><div><div class="sf-lb">Preview of the saved signature</div>' + prev + '</div></div></td></tr>';
 }
@@ -6122,9 +6152,9 @@ function setTabSenders(){
   if(!SND.rows){ sndLoad(); return '<div class="x-empty">Loading…</div>'; }
   const brandSel = (id, b) => '<select onchange="sndBrandChange(\'' + escH(id) + '\',this)"><option value="ORIGHT"' + (String(b).toUpperCase() === 'ORIGHT' ? ' selected' : '') + ">O'right</option><option value=\"PRO\"" + (String(b).toUpperCase() === 'PRO' ? ' selected' : '') + ">O'right PRO</option></select>";
   const sw = (id, f, on) => '<label class="sf-sw"><input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="sndToggle(\'' + escH(id) + '\',\'' + f + '\',this.checked)"><span></span></label>';
-  let h = '<div class="x-panel"><h3>Senders</h3><div class="sf-h">Everyone who can send emails. <b>Add a person</b> with the button below, <b>remove</b> someone by turning Active off (they stop receiving leads and disappear from pickers, their sent history stays). Changing <b>Brand</b> moves a person between O\'right and O\'right PRO. <b>Signature</b> edits the name, title, logo and contact lines that go under their emails.</div>' +
-    '<table class="x-table"><thead><tr><th>Name</th><th>Brand</th><th>Reply-to email</th><th>Active</th><th>Auto-send</th><th>Auto per day</th><th>Signature</th></tr></thead><tbody>' +
-    SND.rows.map(r => { const off = String(r.Active).toUpperCase() !== 'TRUE'; return '<tr' + (off ? ' style="opacity:.55"' : '') + '><td><b>' + escH(r.Full_Name) + '</b><div class="sf-h">' + escH(r.Sender_ID) + '</div></td><td>' + brandSel(r.Sender_ID, r.Brand) + '</td><td><input value="' + escH(r.Reply_To) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Reply_To\',this)"></td><td>' + sw(r.Sender_ID, 'Active', !off) + '</td><td>' + sw(r.Sender_ID, 'Auto_Enabled', String(r.Auto_Enabled).toUpperCase() === 'TRUE') + '</td><td><input type="number" min="0" max="50" style="width:70px" value="' + escH(r.Auto_Daily_Quota) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Auto_Daily_Quota\',this)"></td><td><button class="x-btn" onclick="sndOpen(\'' + escH(r.Sender_ID) + '\')">' + (SND.open === r.Sender_ID ? 'Close' : 'Edit') + '</button></td></tr>' + (SND.open === r.Sender_ID ? sndSigForm(r) : ''); }).join('') + '</tbody></table>';
+  let h = '<div class="x-panel"><h3>Senders</h3><div class="sf-h">Everyone who can send emails. <b>Add a person</b> with the button below, turn <b>Active</b> off to pause someone for a while, or press <b>Delete</b> when they have left (they disappear from this list, from pickers and from auto-send; their sent history stays). Changing <b>Brand</b> moves a person between O\'right and O\'right PRO. <b>Signature</b> edits the name, title, logo and contact lines that go under their emails.</div>' +
+    '<table class="x-table"><thead><tr><th>Name</th><th>Brand</th><th>Reply-to email</th><th>Active</th><th>Signature</th></tr></thead><tbody>' +
+    SND.rows.map(r => { const off = String(r.Active).toUpperCase() !== 'TRUE'; return '<tr' + (off ? ' style="opacity:.55"' : '') + '><td><b>' + escH(r.Full_Name) + '</b><div class="sf-h">' + escH(r.Sender_ID) + '</div></td><td>' + brandSel(r.Sender_ID, r.Brand) + '</td><td><input value="' + escH(r.Reply_To) + '" onchange="sndField(\'' + escH(r.Sender_ID) + '\',\'Reply_To\',this)"></td><td>' + sw(r.Sender_ID, 'Active', !off) + '</td>' + '<td><button class="x-btn" onclick="sndOpen(\'' + escH(r.Sender_ID) + '\')">' + (SND.open === r.Sender_ID ? 'Close' : 'Edit') + '</button> <button class="x-btn" style="color:var(--red)" title="Remove this person from the system" onclick="sndDelete(\'' + escH(r.Sender_ID) + '\')">Delete</button></td></tr>' + (SND.open === r.Sender_ID ? sndSigForm(r) : ''); }).join('') + '</tbody></table>';
   h += SND.adding ? '<div style="margin-top:12px;display:grid;gap:6px;max-width:420px"><b>New sender</b><input id="snFull" placeholder="Full name (e.g. Jane Lee)"><input id="snId" placeholder="ID (optional, letters only, e.g. JANE)"><input id="snFirst" placeholder="First name (optional)"><select id="snBrand"><option value="ORIGHT">O\'right</option><option value="PRO">O\'right PRO</option></select><input id="snMail" placeholder="Reply-to email"><input id="snSig" placeholder="Signature name (optional)"><input id="snTitle" placeholder="Signature title"><input id="snMob" placeholder="Signature mobile"><div><button class="x-btn p" onclick="sndAddSave()">Add sender</button> <button class="x-btn" onclick="SND.adding=false;setDraw()">Cancel</button></div><div class="sf-h">The new person starts with auto-send OFF, and gets the company, address, logo and links of a colleague in the same brand (change them under Signature). Their mailbox must be allowed to send from the mail server (ask IT) before they can send.</div></div>'
     : '<div style="margin-top:12px"><button class="x-btn p" onclick="SND.adding=true;setDraw()">+ Add sender</button></div>';
   return h + '</div>';
@@ -6308,6 +6338,91 @@ function setTabPrompts(){
   return '<div class="x-note blue">Every email is built in layers: <b>main prompt</b> + <b>brand</b> (O\'right or O\'right PRO) + <b>language</b>. The local language goes on top, English below. Each save is a new version you can restore.</div>' +
     '<div class="pm"><div class="x-panel pm-l">' + setPromptsList() + '</div><div class="x-panel">' + setPromptEditor() + '</div></div>' + setMapHtml();
 }
+/* ----- tab: API keys. Talks to n8n Keys_API: POST /keys-api. Keys are write-only: the server never sends a key back. ----- */
+const KEYS = { data:null, err:null, busy:false, rep:null, add:null };
+const KEY_PROV = [
+  ['groq', 'Groq', 'Powers the AI Advisor, the report and the settings checks. Get a key at console.groq.com. A new Groq key is tested before it is saved.', 'Key ID'],
+  ['tavily', 'Tavily', 'Web search used by enrichment. Free keys have 1,000 credits.', 'Label (e.g. the account email)'],
+  ['tinyfish', 'TinyFish', 'Reads and searches company websites: distributor discovery, LinkedIn finder, enrichment.', 'Label (e.g. the account email)'],
+  ['apify', 'Apify', 'Instagram follower fetch and other scraping.', 'Owner (a name, must be unique)'],
+  ['email', 'Email finders', 'Hunter, Icypeas, Prospeo, Tomba and Datagma, used one after another to find a person\'s email.', 'Key ID']
+];
+async function keysPost(body){
+  const res = await fetch(N8N_BASE + '/keys-api', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=UTF-8' }, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
+  let d = null; try { d = await res.json(); } catch(e){}
+  if(!res.ok || !d || d.ok === false){
+    const m = { UNAUTHORIZED:'Admin token not accepted. Lock and unlock Settings again.', KEY_FORMAT:'That does not look like a key (8-400 characters, no spaces).', KEY_REJECTED_BY_GROQ:'Groq rejected this key, so it was not saved.', GROQ_UNREACHABLE:'Could not reach Groq to test the key. Try again in a minute.', ID_REQUIRED:'Fill in the name/ID first.', EMAIL_PROVIDER_REQUIRED:'Pick which email finder this key is for.' };
+    throw new Error((d && m[d.error]) || (d && (d.error || d.message)) || ('HTTP ' + res.status));
+  }
+  return d;
+}
+async function keysLoad(){
+  KEYS.busy = true; KEYS.err = null; setDraw();
+  try { KEYS.data = await keysPost({ action:'list' }); } catch(e){ KEYS.err = e.message; }
+  KEYS.busy = false; setDraw();
+}
+function keysRow(pv, r){
+  const det = [];
+  if(r.Provider) det.push(escH(r.Provider));
+  if(r.Stage) det.push('stage ' + escH(r.Stage));
+  if(r.Credits_Limit) det.push(escH(r.Credits_Used || '0') + ' / ' + escH(r.Credits_Limit) + ' credits');
+  if(r.Exhausted && /true/i.test(r.Exhausted)) det.push('<span class="x-pill red">exhausted</span>');
+  if(r.Monthly_Limit_USD) det.push('limit $' + escH(r.Monthly_Limit_USD));
+  if(r.Note) det.push(escH(r.Note));
+  const keyTxt = r.empty ? '<span class="x-pill red">no key</span>' : ('set' + (r.key_tail ? ' · ends …' + escH(r.key_tail) : '') + ' · ' + r.key_len + ' chars' + (r.suspect_short ? ' <span class="x-pill amber">short, check it</span>' : ''));
+  const rep = KEYS.rep && KEYS.rep.p === pv && KEYS.rep.id === r.id;
+  const idq = escH(JSON.stringify(r.id)).replace(/'/g, '&#39;');
+  return '<tr><td><b>' + escH(r.id || '(blank)') + '</b>' + (r.Key_Label && r.Key_Label !== r.id ? '<div class="sf-h">' + escH(r.Key_Label) + '</div>' : '') + '</td><td><span class="x-pill ' + (r.active ? 'green' : 'grey') + '">' + (r.active ? 'Active' : 'Off') + '</span></td><td>' + (det.join(' · ') || '') + '</td><td>' + keyTxt + '</td><td style="white-space:nowrap">' +
+    (rep ? '<input type="password" id="keRep" placeholder="Paste the new key" autocomplete="off" style="width:190px"> <button class="x-btn p" onclick="keysReplace()">Save</button> <button class="x-btn" onclick="KEYS.rep=null;setDraw()">Cancel</button>'
+         : '<button class="x-btn" onclick="KEYS.rep={p:\'' + pv + '\',id:' + idq + '};setDraw()">Replace key</button> <button class="x-btn" onclick="keysToggle(\'' + pv + '\',' + idq + ',' + (r.active ? 'false' : 'true') + ')">' + (r.active ? 'Switch off' : 'Switch on') + '</button>') + '</td></tr>';
+}
+function keysPanel(k){
+  const pv = k[0], rows = ((KEYS.data.providers || {})[pv] || []).filter(r => r.id || !r.empty);
+  const on = rows.filter(r => r.active).length, ad = KEYS.add && KEYS.add.p === pv;
+  let h = '<div class="x-panel" style="margin-top:14px"><h3>' + k[1] + ' <span class="x-pill ' + (on ? 'green' : 'red') + '">' + on + ' active of ' + rows.length + '</span></h3><div class="x-sub">' + escH(k[2]) + '</div>';
+  h += rows.length ? '<table class="st-t"><tr><td class="sf-h">Name</td><td class="sf-h">Status</td><td class="sf-h">Info</td><td class="sf-h">Key</td><td></td></tr>' + rows.map(r => keysRow(pv, r)).join('') + '</table>' : '<div class="x-empty">No keys yet.</div>';
+  if(ad){
+    h += '<div class="sf-act" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input id="keAddId" placeholder="' + escH(k[3]) + '" style="width:230px" value="' + escH(KEYS.add.id || '') + '">' +
+      (pv === 'email' ? '<select id="keAddProv"><option value="">Which finder?</option>' + ['Hunter', 'Icypeas', 'Prospeo', 'Tomba', 'Datagma'].map(x => '<option>' + x + '</option>').join('') + '</select>' : '') +
+      '<input id="keAddKey" type="password" placeholder="Paste the key" autocomplete="off" style="width:240px"><button class="x-btn p" onclick="keysAdd(\'' + pv + '\')">Add key</button><button class="x-btn" onclick="KEYS.add=null;setDraw()">Cancel</button></div>';
+  } else h += '<div class="sf-act"><button class="x-btn" onclick="keysOpenAdd(\'' + pv + '\')">+ Add a key</button></div>';
+  return h + '</div>';
+}
+function keysOpenAdd(pv){
+  const rows = (KEYS.data.providers || {})[pv] || []; let id = '';
+  if(pv === 'groq' || pv === 'email'){ const pre = pv === 'groq' ? 'GROQ' : 'KEY'; const nums = rows.map(r => { const m = String(r.id).match(/-(\d+)$/); return m ? +m[1] : 0; }); id = pre + '-' + (Math.max(0, ...nums) + 1); }
+  KEYS.add = { p:pv, id:id }; KEYS.rep = null; setDraw();
+}
+async function keysAdd(pv){
+  if(KEYS.busy) return; const id = ($x('keAddId').value || '').trim(), key = ($x('keAddKey').value || '').trim(), ep = $x('keAddProv') ? $x('keAddProv').value : '';
+  if(!id){ showToast('Fill in the name first'); return; }
+  const ex = ((KEYS.data.providers || {})[pv] || []).some(r => String(r.id).toLowerCase() === id.toLowerCase());
+  if(ex){ showToast('That name already exists. Use Replace key on its row.'); return; }
+  if(pv === 'email' && !ep){ showToast('Pick which email finder this key is for'); return; }
+  const body = { action:'add', provider:pv, id:id, key:key, label:id }; if(pv === 'email'){ body.email_provider = ep; body.id = ep.toUpperCase() + '-' + id.replace(/^KEY-/, ''); if(((KEYS.data.providers || {}).email || []).some(r => String(r.id).toLowerCase() === body.id.toLowerCase())){ showToast(body.id + ' already exists. Use another number or Replace key.'); return; } }
+  KEYS.busy = true;
+  try { await keysPost(body); showToast('Key added'); KEYS.add = null; KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
+  KEYS.busy = false; setDraw();
+}
+async function keysReplace(){
+  if(KEYS.busy || !KEYS.rep) return; const key = ($x('keRep').value || '').trim(); if(!key){ showToast('Paste the new key first'); return; }
+  const r = KEYS.rep; KEYS.busy = true;
+  try { await keysPost({ action:'replace', provider:r.p, id:r.id, key:key }); showToast('Key replaced and switched on'); KEYS.rep = null; KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
+  KEYS.busy = false; setDraw();
+}
+async function keysToggle(pv, id, active){
+  if(KEYS.busy) return; if(!active && !confirm('Switch off ' + id + '? Workflows stop using it right away. You can switch it on again.')) return;
+  KEYS.busy = true;
+  try { await keysPost({ action:'set_active', provider:pv, id:id, active:active }); showToast(active ? 'Switched on' : 'Switched off'); KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
+  KEYS.busy = false; setDraw();
+}
+function setTabKeys(){
+  if(KEYS.err) return '<div class="x-panel"><div class="x-note red">Could not load the keys: ' + escH(KEYS.err) + '</div><div class="sf-act"><button class="x-btn" onclick="keysLoad()">Try again</button></div></div>';
+  if(!KEYS.data) return '<div class="x-panel"><div class="x-empty">Loading keys... this can take a minute when n8n is busy.</div></div>';
+  return '<div class="x-note blue">Keys are <b>write-only</b>: you can add, replace and switch them off here, but a key is never shown again after you save it (only its length and last 4 characters). Switching a key off stops every workflow from using it. Deleting keys is done in the sheet "API KEY Pool".</div>' +
+    KEY_PROV.map(keysPanel).join('') +
+    '<div class="x-panel" style="margin-top:14px"><h3>Not in this list yet</h3><div class="x-sub"><b>OpenAI</b> and <b>Anymail</b> are n8n credentials, so they cannot be changed from the dashboard yet. Anymail is moved into this list in the next step; OpenAI: n8n, Credentials, "OpenAI Oright".</div><div class="sf-act"><button class="x-btn" onclick="keysLoad()">Refresh</button></div></div>';
+}
 /* ----- tab: system status ----- */
 function setTabStatus(){
   const S = SET.data.status || {};
@@ -6316,7 +6431,7 @@ function setTabStatus(){
     '<div class="x-note green">Connected through n8n (credential "OpenAI Oright"). Nothing to enter in this dashboard.</div>' +
     '<div class="x-sub">To change the key: n8n, Credentials, OpenAI Oright. To check the balance: platform.openai.com, Usage.</div></div>' +
     '<div class="x-panel"><h3>TinyFish</h3><div class="x-sub">Reads company websites for enrichment.</div>' +
-    '<div class="x-note blue">The keys live in the sheet "API KEY Pool", tab TinyFish (Key_Label, Stage, API_Key, Active). Set Active to FALSE to switch a key off. Key values are never shown here.</div></div></div>';
+    '<div class="x-note blue">Manage the TinyFish keys in the <b>API Keys</b> tab (add, replace, switch off). Key values are never shown here.</div></div></div>';
   h += '<div class="x-panel" style="margin-top:14px"><h3>Switches</h3><div class="x-sub">These are normal settings, change them on the Sending & safety or Scoring tabs.</div><table class="st-t">' +
     [['Test mode', S.test_mode ? 'On: only test addresses can receive email' : 'Off: real emails can go out'], ['Switch channel automatically', (SET.data.values.AUTO_SWITCH === 'TRUE') ? 'On' : 'Off'], ['Hold unclear channels for review', (SET.data.values.HOLD_UNCLEAR === 'TRUE') ? 'On' : 'Off']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</table></div>';
   return h;
@@ -6377,11 +6492,19 @@ function flowScoreAdv(){
   return '<details style="margin-top:12px"><summary class="sf-d" style="cursor:pointer">Advanced scoring weights (leave alone unless scores look wrong)</summary>' + rows.map(setField).join('') + '</details>';
 }
 function emailSection(){
-  const P = (SET.data.prompts || {});
-  return '<div class="fl-h" style="border-top:0;margin-top:0">Email prompts</div><div class="sf-h">The text the AI follows to write each email is set per person and per channel. The email body follows that prompt; only the greeting, signature, facts check and the safety rules are fixed by the system.</div><div class="sf-act" style="margin:8px 0 4px"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email Prompts</button></div>' +
-    '<div class="fl-h">Length, subject and brand</div>' + flowRows(FLOW_KEYS.write) +
+  return '<div class="fl-h" style="border-top:0;margin-top:0">Length, subject and brand</div>' + flowRows(FLOW_KEYS.write) +
     '<div class="fl-h">Language and default brand</div>' + setMapHtml() +
     '<div class="fl-h">Follow-up emails</div>' + flowRows(FLOW_KEYS.follow);
+}
+/* everything about the email itself lives in the Email tab: these settings on top, then the prompts and the facts below */
+function emDraw(){
+  const box = $x('emSet'); if(!box) return;
+  if(SET.err){ box.innerHTML = xErrBox('settings', '/hub-settings', SET.err); return; }
+  const D = SET.data;
+  if(!D){ box.innerHTML = '<div class="x-empty">Loading…</div>'; return; }
+  if(!D.authed){ box.innerHTML = '<div class="x-note amber">The email settings (length, subject, language, follow-ups) are locked. Open <b>Controls</b> and enter the admin token to unlock them.</div>'; return; }
+  box.innerHTML = '<div class="x-panel"><h3>Email settings</h3><div class="x-sub">How long the emails are, which language and brand they use, and when follow-ups go out. The prompts and facts the AI writes from are below.</div>' + emailSection() + '</div>' + (SET.em ? setSaveBar(true) : '');
+  setBarDraw(); setGrow(box);
 }
 function setTabFlow(){
   const S = SET.data.schema || [], used = {}; Object.keys(FLOW_KEYS).forEach(g => FLOW_KEYS[g].forEach(k => { used[k] = 1; }));
@@ -6391,13 +6514,14 @@ function setTabFlow(){
   h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
   h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
   h += flowStep(3, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
-  h += flowStep(4, 'Email', 'Everything about the email itself: prompts, length, language, brand and follow-ups', emailSection(), false);
+  h += flowStep(4, 'Email', 'Length, language, follow-ups and prompts now live in the Email tab', '<div class="sf-act"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email</button></div>', false);
   h += flowStep(5, 'Send', 'Safety, speed and automatic first emails', flowRows(send), false);
   if(dash.length) h += flowStep(6, 'Dashboard warnings', 'Only changes labels on the dashboard', flowRows(dash), false);
   return h + setSaveBar();
 }
 /* ----- shell ----- */
 function setDraw(){
+  try { emDraw(); } catch(e){}
   const box = $x('setV11'); if(!box) return;
   if(SET.err){ box.innerHTML = xErrBox('settings', '/hub-settings', SET.err); return; }
   const D = SET.data; if(!D) return;
@@ -6407,7 +6531,7 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, hist:setTabHist }[SET.tab])();
+    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, keys:setTabKeys, hist:setTabHist }[SET.tab])();
   setBarDraw(); setGrow(box);
 }
 
@@ -7002,7 +7126,7 @@ function spSrcOf(l){
 function spTs(v){ const t = String(v || '').trim(); if(!t) return NaN; const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?::(\d{2}))?/.exec(t); if(m) return Date.parse(m[1] + 'T' + m[2] + ':' + (m[3] || '00') + '+08:00'); return Date.parse(t); }
 function spAgo(ms){ if(!isFinite(ms)) return 'never'; const m = Math.round(ms / 60000); if(m < 1) return 'just now'; if(m < 60) return m + ' min ago'; const h = Math.floor(m / 60); if(h < 24) return h + ' h ' + (m % 60) + ' min ago'; return Math.floor(h / 24) + ' days ago'; }
 function spDay(ms){ return new Date(ms + 8 * 3600000).toISOString().slice(0, 10); }
-function supplyOpen(){ supplyLoad(false); supplyClose(); SP.timer = setInterval(() => supplyLoad(false), 30000); }
+function supplyOpen(){ supplyLoad(false); supplyClose(); SP.timer = setInterval(() => supplyLoad(false), 120000); }
 function supplyClose(){ if(SP.timer){ clearInterval(SP.timer); SP.timer = null; } }
 async function supplyLoad(force){
   if(SP.busy) return; SP.busy = true;
