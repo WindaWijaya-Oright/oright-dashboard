@@ -543,7 +543,7 @@
 .x-btn{border:1px solid var(--border);background:#fff;border-radius:9px;padding:7px 12px;font-weight:600;cursor:pointer;font-size:12.5px;color:var(--ink);font-family:inherit}.x-btn:hover{background:#F8F9F3}
 .x-btn.p{background:var(--brand);border-color:var(--brand);color:#fff}.x-btn.p:hover{background:#0F382E}.x-btn.g{background:var(--green);border-color:var(--green);color:#fff}.x-btn[disabled]{opacity:.45;cursor:not-allowed}
 .x-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;white-space:nowrap}
-.qtbl{table-layout:fixed;width:100%}.qtbl th:nth-child(1){width:22%}.qtbl th:nth-child(2){width:17%}.qtbl th:nth-child(3){width:29%}.qtbl th:nth-child(4){width:13%}.qtbl th:nth-child(5),.qtbl th:nth-child(6){width:7%}.qtbl td:nth-child(5) .x-pill,.qtbl td:nth-child(6) .x-pill{white-space:nowrap}.qtbl th:nth-child(7){width:84px}.qtbl td{overflow-wrap:anywhere;word-break:break-word;min-width:0}.qtbl td .x-pill{white-space:normal;overflow-wrap:anywhere;max-width:100%;border-radius:10px;line-height:1.35}
+.qtbl{table-layout:fixed;width:100%}.qtbl th:nth-child(1){width:22%}.qtbl th:nth-child(2){width:17%}.qtbl th:nth-child(3){width:29%}.qtbl th:nth-child(4){width:13%}.qtbl th:nth-child(5),.qtbl th:nth-child(6){width:7%}.qtbl td:nth-child(5) .x-pill,.qtbl td:nth-child(6) .x-pill{white-space:nowrap}.qtbl th:nth-child(7){width:110px}.qtbl td:nth-child(7){overflow-wrap:normal;word-break:normal;white-space:nowrap}.qtbl td{overflow-wrap:anywhere;word-break:break-word;min-width:0}.qtbl td .x-pill{white-space:normal;overflow-wrap:anywhere;max-width:100%;border-radius:10px;line-height:1.35}
 .x-pill.green{background:var(--green-soft);color:var(--green)}.x-pill.amber{background:var(--amber-soft);color:var(--amber)}.x-pill.red{background:var(--red-soft);color:var(--red)}.x-pill.blue{background:var(--brand-soft);color:var(--brand)}.x-pill.purple{background:var(--purple-soft);color:var(--purple)}.x-pill.grey{background:#EEF0E8;color:var(--ink-soft)}
 .x-tbl{width:100%;border-collapse:collapse}.x-tbl th{text-align:left;font-size:11px;letter-spacing:.05em;color:var(--ink-faint);text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--border)}
 .x-tbl td{padding:11px 10px;border-bottom:1px solid #EEF0E8;vertical-align:middle}.x-tbl tr.row{cursor:pointer}.x-tbl tr.row:hover td{background:#F8F9F3}.x-tbl .r{text-align:right}
@@ -563,6 +563,13 @@
 .li-pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;background:#EEF2E6;color:var(--ink-soft);margin-left:6px}
 .li-pill.ok{background:#e3f5e8;color:#1c7a3a}.li-pill.no{background:#f4e6e6;color:#a33}
 .li-err{grid-column:1/-1;color:#b42318;background:#fdecea;border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.45}
+.lo-st{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;margin-left:6px;background:#EEF2E6;color:var(--ink-soft)}
+.lo-st.Requested{background:#FFF3D6;color:#8a5a00}.lo-st.Connected{background:#E3EEFB;color:#1b5fa8}.lo-st.Messaged{background:#EDE6FA;color:#5b3fa0}.lo-st.Replied{background:#e3f5e8;color:#1c7a3a}.lo-st.Closed{background:#F1F1F1;color:#777}.lo-st.due{background:#fdecea;color:#b42318}
+.lo-draft{grid-column:1/-1;border:1px dashed var(--border);border-radius:10px;padding:10px 12px;background:#FAFBF6;font-size:12.5px;line-height:1.55}
+.lo-draft b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint);margin:6px 0 2px}.lo-draft .tx{white-space:pre-wrap;background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.lo-draft .bar{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.lo-draft .bar button{flex:none;width:auto;padding:5px 10px;font-size:12px}
+.lo-dates{font-size:11.5px;color:var(--ink-soft);margin-top:4px}.lo-view{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;margin:0 0 12px}.lo-view button{border:0;background:#fff;padding:6px 12px;font-weight:700;cursor:pointer;color:var(--ink-soft);font-size:12px;font-family:inherit}.lo-view button.on{background:var(--ink);color:#fff}
+.ch-box{margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff;font-size:12.5px;line-height:1.6}.ch-box h5{margin:0 0 4px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}.ch-box .ln{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #EEF0E8;padding:4px 0}.ch-box .ln:first-of-type{border-top:0}
 .li-note{font-size:11.5px;color:var(--ink-faint);margin:2px 2px 12px;line-height:1.5}
 @media(max-width:760px){.li-row{grid-template-columns:1fr}.li-act{justify-content:flex-start}.li-act .ld-input{width:100%}}
 
@@ -1517,6 +1524,13 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         <div id="upPreview" style="display:none;"></div>
       </section>
 
+      <!-- 2b. DISTRIBUTOR BRANDS -->
+      <section class="af-card" id="dbBox">
+        <h3 style="margin:0 0 4px;font-size:15px">Find distributors for a brand</h3>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Add a brand name and the system searches every country (except China and Taiwan) for its distributors, a few countries each night, and keeps looping. New companies land in your lead list.</div>
+        <div id="hubDb"></div>
+      </section>
+
       <!-- 3. SCAN NEW MARKETS (coming soon) -->
       <section class="af-card af-soon" aria-label="Scan new markets, coming soon">
         <div class="af-card-head">
@@ -2003,6 +2017,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
   <div class="bd">
     <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap"><label class="f" style="margin:0">Status</label><span id="lPills"></span></div>
     <div id="lSummary"></div>
+    <div id="lChannels"></div>
     <div id="lSignals"></div>
     <div id="lDossier"></div>
     <div id="lNext" style="margin-top:8px;font-size:12.5px;color:var(--ink-soft)"></div>
@@ -2090,7 +2105,7 @@ function showPage(name){
   if(name==='dashboard') loadDashboard();
   if(name==='outreach') hubLoad();
   if(name==='leads') loadLeads();
-  if(name==='upload'){ upResume(); upFillSources(); osmResume(); }
+  if(name==='upload'){ upResume(); upFillSources(); osmResume(); dbLoad(); }
   if(name==='supply') supplyOpen(); else supplyClose();
   if(name==='executive') loadTeamOverview();
   if(name==='pipeline') pipeLoad();
@@ -4148,7 +4163,7 @@ function hubTab(t){
   HUB.tab = t;
   document.querySelectorAll('#hubTabs .x-tab').forEach(e => e.classList.toggle('on', e.getAttribute('data-t') === t));
   $x('hubQueue').style.display = t === 'queue' ? '' : 'none'; $x('hubSent').style.display = t === 'sent' ? '' : 'none'; $x('hubHist').style.display = t === 'hist' ? '' : 'none';
-  $x('hubLi').style.display = t === 'li' ? '' : 'none'; if(t === 'li' && !LI.data) liLoad();
+  $x('hubLi').style.display = t === 'li' ? '' : 'none'; if(t === 'li' && !LO.data) loLoad();
   $x('hubAuto').style.display = t === 'auto' ? '' : 'none'; if(t === 'auto') auLoad();
   $x('hubCamp').style.display = t === 'camp' ? '' : 'none'; if(t === 'camp') cpLoad();
 }
@@ -4483,13 +4498,13 @@ const LI = { data:null, err:null, filter:'Pending', q:'', busy:{}, errs:{} };
 const liUrlOk = u => /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\/in\//i.test(String(u || ''));
 const liIsPending = it => !it.email_status || it.email_status === 'Pending';
 async function liLoad(){
-  const box = $x('hubLi'); if(!box) return;
+  const box = $x('liBody'); if(!box) return;
   if(!LI.data) box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:8px 2px">Loading…</div>';
   try { const d = await n8nGet('/linkedin-people'); if(!d || !Array.isArray(d.items)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); LI.data = d; LI.err = null; } catch(e){ LI.err = e; }
   liRender();
 }
-function liRender(){
-  const box = $x('hubLi'); if(!box) return;
+function liRenderEmail(){
+  const box = $x('liBody'); if(!box) return;
   if(LI.err && !LI.data){ box.innerHTML = xErrBox('LinkedIn contacts', '/linkedin-people', LI.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="liLoad()">Try again</button>'; return; }
   box.innerHTML =
     '<div class="li-note">Profiles found automatically by name and company. Open the profile, find the email (for example with Mailmeteor), paste it here and press Save. The contact then appears in <b>To contact</b>. Check the line “Profile says” first: if it is clearly another person or company, press <b>Wrong person</b>.</div>' +
@@ -4514,7 +4529,6 @@ function liDraw(){
     rows.push(liRow(it, i));
   });
   $x('liList').innerHTML = rows.length ? rows.join('') : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">' + (items.length ? 'Nothing in this list.' : 'No LinkedIn profiles found yet. Run the LinkedIn_Enrichment workflow in n8n.') + '</div>';
-  $x('hubCntLi').textContent = LI.data ? '· ' + (cnt.Pending || 0) : '';
 }
 function liRow(it, i){
   const st = liIsPending(it) ? 'Pending' : it.email_status, busy = LI.busy[it.match_key];
@@ -4612,6 +4626,181 @@ async function ldLoadLinkedIn(mk){
     if(!ldCurrent || ldCurrent.mk !== mk) return;
     const el = document.getElementById('ldLiBody'); if(el) el.innerHTML = ldLiHTML(d.item);
   } catch(e){ const el = document.getElementById('ldLiBody'); if(el && ldCurrent && ldCurrent.mk === mk) el.textContent = 'LinkedIn data is not available right now.'; }
+}
+
+/* ---------- LinkedIn outreach tracker ----------
+   GET  /li-outreach[?match_key=]  -> {total, counts, items:[{li_id,match_key,lead,country,person,title,url,linkedin_title,draft,status,requested_at,connected_at,messaged_at,followup_at,replied_at,note}]}
+   POST /li-outreach-save  {action: add|requested|connected|messaged|replied|closed|reset|note|snooze|draft, li_id, match_key, lead, country, person, title, url, days?, note?, draft?}
+   POST /li-outreach-draft {li_id, ..., channel?} -> {ok, draft:"CONNECT: ...\n\nMESSAGE: ..."} (saved in the sheet too)
+   Status flow: To_Contact -> Requested -> Connected -> Messaged -> Replied | Closed. Follow-up date is set on every step. */
+const LO = { data:null, err:null, filter:'todo', q:'', busy:{}, open:{}, view:'out', shown:60 };
+const LO_ACTIVE = ['Requested','Connected','Messaged'];
+const loDue = it => LO_ACTIVE.includes(it.status) && it.followup_at && new Date(it.followup_at) <= new Date();
+const loDay = d => d ? xDate(d, true) : '';
+async function loLoad(force){
+  const box = $x('hubLi'); if(!box) return;
+  if(!LO.data) box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:8px 2px">Loading…</div>';
+  try { const d = await n8nGet('/li-outreach' + (force ? '?refresh=1' : '')); if(!d || !Array.isArray(d.items)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); LO.data = d; LO.err = null; } catch(e){ LO.err = e; }
+  loRender();
+}
+function loRender(){
+  const box = $x('hubLi'); if(!box) return;
+  const tog = '<div class="lo-view"><button class="' + (LO.view === 'out' ? 'on' : '') + '" onclick="loView(\'out\')">Outreach</button><button class="' + (LO.view === 'email' ? 'on' : '') + '" onclick="loView(\'email\')">Find email</button></div>';
+  if(LO.view === 'email'){ box.innerHTML = tog + '<div id="liBody"></div>'; if(LI.data) liRenderEmail(); else liLoad(); return; }
+  if(LO.err && !LO.data){ box.innerHTML = tog + xErrBox('LinkedIn outreach', '/li-outreach', LO.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="loLoad()">Try again</button>'; return; }
+  box.innerHTML = tog + '<div class="li-note">Every person found on LinkedIn, per lead. Open the profile, send the connection request on LinkedIn, then press <b>Request sent</b> here. The dashboard sets a follow-up date and shows what is due. One lead can have several people.</div><div class="li-bar" id="loChips"></div><div id="loList"></div>';
+  loDraw();
+}
+function loView(v){ LO.view = v; loRender(); }
+function loDraw(){
+  const items = (LO.data && LO.data.items) || [];
+  const cnt = { todo:0, Requested:0, Connected:0, Messaged:0, Replied:0, due:0, all:items.length };
+  items.forEach(it => { if(it.status === 'To_Contact') cnt.todo++; else if(cnt[it.status] != null) cnt[it.status]++; if(loDue(it)) cnt.due++; });
+  const chip = (k, label) => '<button class="li-chip' + (LO.filter === k ? ' on' : '') + '" onclick="loFilter(\'' + k + '\')">' + label + ' · ' + (cnt[k] || 0) + '</button>';
+  const chips = $x('loChips'); if(!chips) return;
+  chips.innerHTML = chip('due', 'Follow-up due') + chip('todo', 'To contact') + chip('Requested', 'Request sent') + chip('Connected', 'Connected') + chip('Messaged', 'Message sent') + chip('Replied', 'Replied') + chip('all', 'All') +
+    '<input class="ld-input li-search" id="loQ" placeholder="Search person or company" value="' + escH(LO.q) + '" oninput="loSearch(this.value)">' +
+    '<button class="li-chip" onclick="loLoad(true)" title="Load the latest list from the sheet">Reload</button>';
+  const qq = LO.q.trim().toLowerCase();
+  let rows = items.filter(it => {
+    if(LO.filter === 'due' ? !loDue(it) : LO.filter === 'todo' ? it.status !== 'To_Contact' : LO.filter === 'all' ? false : it.status !== LO.filter) return false;
+    if(qq && (it.person + ' ' + it.lead + ' ' + it.country + ' ' + it.title).toLowerCase().indexOf(qq) < 0) return false;
+    return true;
+  });
+  if(LO.filter === 'all') rows = items.filter(it => !qq || (it.person + ' ' + it.lead + ' ' + it.country + ' ' + it.title).toLowerCase().indexOf(qq) >= 0);
+  rows.sort((a, b) => (loDue(b) - loDue(a)) || String(a.followup_at || '9').localeCompare(String(b.followup_at || '9')) || String(a.lead).localeCompare(String(b.lead)));
+  const part = rows.slice(0, LO.shown).map(it => loRow(it));
+  $x('loList').innerHTML = part.length ? part.join('') + (rows.length > LO.shown ? '<button class="btn-secondary" style="flex:none;width:auto;margin:6px 0" onclick="LO.shown+=60;loDraw()">Show more (' + (rows.length - LO.shown) + ' left)</button>' : '') : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">' + (items.length ? 'Nothing in this list.' : 'No LinkedIn people yet.') + '</div>';
+  $x('hubCntLi').innerHTML = cnt.due ? '<b style="color:#b42318">· ' + cnt.due + ' due</b>' : '· ' + cnt.todo;
+}
+function loFilter(k){ LO.filter = k; LO.shown = 60; loDraw(); }
+function loSearch(v){ LO.q = v; LO.shown = 60; const el = $x('loQ'); const pos = el ? el.selectionStart : 0; loDraw(); const e2 = $x('loQ'); if(e2){ e2.focus(); try { e2.setSelectionRange(pos, pos); } catch(e){} } }
+function loParts(draft){
+  const t = String(draft || ''), c = /CONNECT:\s*([\s\S]*?)(?:\n\s*\n\s*MESSAGE:|$)/i.exec(t), m = /MESSAGE:\s*([\s\S]*)$/i.exec(t);
+  return { connect:c ? c[1].trim() : '', message:m ? m[1].trim() : '' };
+}
+function loRow(it){
+  const id = it.li_id, busy = LO.busy[id], b = busy ? 'disabled ' : '', a = (x, label, cls) => '<button class="' + (cls || 'btn-secondary') + '" ' + b + 'onclick="loAct(\'' + id.replace(/'/g, "\\'") + '\',\'' + x + '\')">' + label + '</button>';
+  const idq = id.replace(/'/g, "\\'");
+  const open = liUrlOk(it.url) ? '<a class="btn-secondary" href="' + escH(it.url) + '" target="_blank" rel="noopener noreferrer">Open LinkedIn ↗</a>' : '';
+  const gen = '<button class="btn-secondary" ' + b + 'onclick="loDraft(\'' + idq + '\')">' + (it.draft ? 'Show message' : (busy === 'draft' ? 'Writing…' : 'Write message')) + '</button>';
+  let act = open + gen;
+  if(it.status === 'To_Contact') act += a('requested', 'Request sent', 'btn-primary');
+  else if(it.status === 'Requested') act += a('connected', 'Accepted', 'btn-primary') + a('snooze', 'Remind in 3 days') + a('closed', 'Close');
+  else if(it.status === 'Connected') act += a('messaged', 'Message sent', 'btn-primary') + a('snooze', 'Remind in 3 days') + a('closed', 'Close');
+  else if(it.status === 'Messaged') act += a('replied', 'They replied', 'btn-primary') + a('snooze', 'Remind in 3 days') + a('closed', 'Close');
+  else act += a('reset', 'Undo');
+  if(it.status !== 'To_Contact' && it.status !== 'Replied' && it.status !== 'Closed') act += a('reset', 'Undo');
+  const dates = [it.requested_at ? 'Request sent ' + loDay(it.requested_at) : '', it.connected_at ? 'Accepted ' + loDay(it.connected_at) : '', it.messaged_at ? 'Message sent ' + loDay(it.messaged_at) : '', it.replied_at ? 'Replied ' + loDay(it.replied_at) : ''].filter(Boolean);
+  const due = loDue(it), fu = it.followup_at && LO_ACTIVE.includes(it.status) ? '<span class="lo-st ' + (due ? 'due' : '') + '">' + (due ? 'Follow up now' : 'Follow up ' + loDay(it.followup_at)) + '</span>' : '';
+  const stLabel = { To_Contact:'To contact', Requested:'Request sent', Connected:'Connected', Messaged:'Message sent', Replied:'Replied', Closed:'Closed' }[it.status] || it.status;
+  const dr = LO.open[id] && it.draft ? loDraftBox(it) : '';
+  return '<div class="li-row"><div><div class="li-nm">' + escH(it.person || '—') + (it.title ? ' <span style="font-weight:500;color:var(--ink-faint)">· ' + escH(it.title) + '</span>' : '') + '<span class="lo-st ' + it.status + '">' + stLabel + '</span>' + fu + '</div>' +
+    '<div class="li-sub"><a href="#" onclick="lOpen(\'' + escH(it.match_key).replace(/'/g, "\\'") + '\');return false" title="Open this lead: all emails and LinkedIn people">' + escH(it.lead) + '</a>' + (it.country ? ' · ' + escH(it.country) : '') + '</div>' +
+    (dates.length ? '<div class="lo-dates">' + dates.join(' · ') + '</div>' : '') + (it.note ? '<div class="lo-dates">Note: ' + escH(it.note) + '</div>' : '') + '</div>' +
+    '<div class="li-act">' + act + '</div>' + (LO.errs && LO.errs[id] ? '<div class="li-err">' + escH(LO.errs[id]) + '</div>' : '') + dr + '</div>';
+}
+LO.errs = {};
+function loDraftBox(it){
+  const p = loParts(it.draft), idq = it.li_id.replace(/'/g, "\\'");
+  return '<div class="lo-draft"><b>Connection request note (' + p.connect.length + ' characters, LinkedIn allows 200)</b><div class="tx">' + escH(p.connect) + '</div><div class="bar"><button class="btn-secondary" onclick="loCopy(\'' + idq + '\',\'connect\')">Copy note</button></div>' +
+    '<b>Message to send after they accept</b><div class="tx">' + escH(p.message) + '</div><div class="bar"><button class="btn-secondary" onclick="loCopy(\'' + idq + '\',\'message\')">Copy message</button><button class="btn-secondary" onclick="loDraft(\'' + idq + '\',true)">Write again</button><button class="btn-secondary" onclick="LO.open[\'' + idq + '\']=0;loDraw()">Hide</button></div></div>';
+}
+async function loCopy(id, which){
+  const it = (LO.data.items || []).find(x => x.li_id === id); if(!it) return; const t = loParts(it.draft)[which];
+  try { await navigator.clipboard.writeText(t); showToast('Copied'); } catch(e){ showToast('Copy failed, select the text by hand'); }
+}
+const loBase = it => ({ li_id:it.li_id, match_key:it.match_key, lead:it.lead, country:it.country, person:it.person, title:it.title, url:it.url, cur:{ draft:it.draft, status:it.status === 'To_Contact' ? '' : it.status, requested_at:it.requested_at, connected_at:it.connected_at, messaged_at:it.messaged_at, followup_at:it.followup_at, replied_at:it.replied_at, note:it.note } });
+async function loDraft(id, again){
+  const it = (LO.data.items || []).find(x => x.li_id === id); if(!it || LO.busy[id]) return;
+  if(it.draft && !again){ LO.open[id] = 1; loDraw(); return; }
+  const q = ((HUB.queue && HUB.queue.items) || []).find(x => x.match_key === it.match_key) || {};
+  LO.busy[id] = 'draft'; delete LO.errs[id]; loDraw();
+  try { const r = await n8nPost('/li-outreach-draft', Object.assign(loBase(it), { channel:q.channel || '', website:q.website || '', sender:(typeof getCurrentUser === 'function' ? getCurrentUser() : 'Winda') })); if(!r || !r.draft) throw new Error('No message came back'); it.draft = r.draft; LO.open[id] = 1; }
+  catch(e){ LO.errs[id] = 'Could not write the message: ' + e.message; }
+  delete LO.busy[id]; loDraw();
+}
+async function loAct(id, action){
+  const it = (LO.data.items || []).find(x => x.li_id === id); if(!it || LO.busy[id]) return;
+  LO.busy[id] = action; delete LO.errs[id]; loDraw();
+  const days = action === 'requested' ? 4 : action === 'connected' ? 1 : action === 'messaged' ? 5 : action === 'snooze' ? 3 : 0, now = new Date().toISOString(), plus = d => new Date(Date.now() + d * 86400000).toISOString();
+  try {
+    await n8nPost('/li-outreach-save', Object.assign(loBase(it), { action, when:now, days }));
+    if(action === 'requested'){ it.status = 'Requested'; it.requested_at = now; it.followup_at = plus(4); }
+    else if(action === 'connected'){ it.status = 'Connected'; it.connected_at = now; it.followup_at = plus(1); }
+    else if(action === 'messaged'){ it.status = 'Messaged'; it.messaged_at = now; it.followup_at = plus(5); }
+    else if(action === 'replied'){ it.status = 'Replied'; it.replied_at = now; it.followup_at = ''; }
+    else if(action === 'closed'){ it.status = 'Closed'; it.followup_at = ''; }
+    else if(action === 'snooze'){ it.followup_at = plus(3); }
+    else if(action === 'reset'){ it.status = 'To_Contact'; it.requested_at = it.connected_at = it.messaged_at = it.replied_at = it.followup_at = ''; }
+    if(HUB.leadKey === it.match_key) lChannelsLoad();
+  } catch(e){ LO.errs[id] = 'Could not save: ' + e.message + '. Nothing changed.'; }
+  delete LO.busy[id]; loDraw();
+}
+/* Lead panel: every channel used for this lead (emails per address + LinkedIn people) */
+async function lChannelsLoad(){
+  const box = $x('lChannels'); if(!box || !HUB.lead) return; const mk = HUB.leadKey, ev = HUB.lead.events || [];
+  const em = {};
+  xEmailEvents(ev).filter(x => x.dir === 'out').forEach(x => (x.to.length ? x.to : ['(recipient not on file)']).forEach(t => { const r = em[t] || (em[t] = { n:0, last:'', state:'' }); r.n++; if(String(x.at) > r.last){ r.last = x.at; r.state = x.state; } }));
+  const rep = xEmailEvents(ev).filter(x => x.dir === 'in').length;
+  let li = [];
+  try { const d = (LO.data && LO.data.items) ? { items:LO.data.items.filter(i => i.match_key === mk) } : await n8nGet('/li-outreach?match_key=' + encodeURIComponent(mk)); li = d.items || []; } catch(e){ li = null; }
+  if(HUB.leadKey !== mk) return;
+  const stL = { To_Contact:'Not contacted yet', Requested:'Connection request sent', Connected:'Connected', Messaged:'Message sent', Replied:'Replied', Closed:'Closed' };
+  const e1 = Object.keys(em).map(t => '<div class="ln"><span>' + escH(t) + '</span><span style="color:var(--ink-soft)">' + em[t].n + ' email' + (em[t].n === 1 ? '' : 's') + ' · last ' + xDate(em[t].last, true) + ' · ' + escH(em[t].state) + '</span></div>').join('') || '<div style="color:var(--ink-faint)">No email sent yet.</div>';
+  const l1 = li === null ? '<div style="color:var(--ink-faint)">LinkedIn data is not available right now.</div>' : (li.length ? li.map(i => '<div class="ln"><span><b>' + escH(i.person) + '</b>' + (i.title ? ' · ' + escH(i.title) : '') + (liUrlOk(i.url) ? ' · <a href="' + escH(i.url) + '" target="_blank" rel="noopener noreferrer">profile ↗</a>' : '') + '</span><span style="color:var(--ink-soft)">' + (stL[i.status] || i.status) + (i.requested_at && i.status === 'Requested' ? ' ' + loDay(i.requested_at) : '') + (i.messaged_at && i.status === 'Messaged' ? ' ' + loDay(i.messaged_at) : '') + (i.replied_at && i.status === 'Replied' ? ' ' + loDay(i.replied_at) : '') + '</span></div>').join('') : '<div style="color:var(--ink-faint)">No LinkedIn person found for this lead.</div>');
+  box.innerHTML = '<div class="ch-box"><h5>Email · ' + Object.keys(em).length + ' address' + (Object.keys(em).length === 1 ? '' : 'es') + (rep ? ' · ' + rep + ' repl' + (rep === 1 ? 'y' : 'ies') : '') + '</h5>' + e1 + '<h5 style="margin-top:8px">LinkedIn · ' + (li ? li.length : 0) + ' person' + (li && li.length === 1 ? '' : 's') + '</h5>' + l1 + '</div>';
+}
+
+/* ---------- Distributor brands tab ----------
+   GET  /dist-brands -> {total_countries, brands:[{brand, active, done, ok, found, fresh, last}]}
+   POST /dist-brands-save {action: add|pause|activate|remove, brand}
+   POST /distributor-country-kick {max}  (runs the scraper now)
+   The scraper (Distributor_Country_Discovery) searches "<brand> distributor <country>" for every active brand in every country except China and Taiwan, hourly from 19:20 to 07:20 Taiwan time, and starts again when it reaches the end of the list. */
+const DB = { data:null, err:null, busy:false, msg:'' };
+async function dbLoad(){
+  const box = $x('hubDb'); if(!box) return;
+  if(!DB.data) box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:8px 2px">Loading…</div>';
+  try { const d = await n8nGet('/dist-brands'); if(!d || !Array.isArray(d.brands)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); DB.data = d; DB.err = null; } catch(e){ DB.err = e; }
+  dbRender();
+}
+function dbRender(){
+  const box = $x('hubDb'); if(!box) return;
+  if(DB.err && !DB.data){ box.innerHTML = xErrBox('distributor brands', '/dist-brands', DB.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="dbLoad()">Try again</button>'; return; }
+  const T = (DB.data && DB.data.total_countries) || 179, list = (DB.data && DB.data.brands) || [];
+  const rows = list.filter(b => b.brand).map(b => {
+    const pct = Math.min(100, Math.round(b.done / T * 100)), q = b.brand.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return '<tr><td><b>' + escH(b.brand) + '</b></td><td>' + (b.active ? '<span class="x-pill green">Searching</span>' : '<span class="x-pill grey">Paused</span>') + '</td>' +
+      '<td style="min-width:150px"><div style="height:8px;background:#EEF0E8;border-radius:4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--brand)"></div></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">' + b.done + ' of ' + T + ' countries searched</div></td>' +
+      '<td>' + b.found + ' companies found, <b>' + b.fresh + '</b> new</td><td style="font-size:12px;color:var(--ink-soft)">' + (b.last ? escH(String(b.last).slice(0, 10)) : 'not yet') + '</td>' +
+      '<td class="r" style="white-space:nowrap"><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'' + (b.active ? 'pause' : 'activate') + '\',\'' + q + '\')">' + (b.active ? 'Pause' : 'Resume') + '</button> <button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'remove\',\'' + q + '\')">Remove</button></td></tr>';
+  }).join('');
+  box.innerHTML = '<div class="li-note">Add the brands whose distributors you want to find. The scraper searches each brand in every country except China and Taiwan, a few countries every hour overnight (Taiwan time), and starts again from the top when it reaches the end. New companies appear in Leads as <b>Distributor</b>. Pausing keeps the history; Remove hides the brand.</div>' +
+    '<div class="li-bar"><input class="ld-input" id="dbName" style="max-width:300px" placeholder="Brand name, e.g. Kevin Murphy" onkeydown="if(event.key===\'Enter\')dbAdd()"><button class="btn-primary" style="flex:none;width:auto;padding:8px 16px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAdd()">Add brand</button>' +
+    '<button class="li-chip" onclick="dbRun()" title="Searches 12 brand and country pairs now instead of waiting for the next hourly run">Search now</button><button class="li-chip" onclick="dbLoad()">Reload</button></div>' +
+    (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') +
+    (rows ? '<div class="x-panel" style="padding:0;overflow:auto"><table class="x-tbl"><thead><tr><th>Brand</th><th>Status</th><th>Progress</th><th>Result</th><th>Last search</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">No brands yet. Add the first one above.</div>');
+}
+async function dbAdd(){
+  const el = $x('dbName'), v = (el && el.value || '').trim(); if(!v){ showToast('Type a brand name first'); return; }
+  await dbAct('add', v);
+}
+async function dbAct(action, brand){
+  if(DB.busy) return;
+  if(action === 'remove' && !confirm('Remove ' + brand + ' from the list?\n\nIt stops being searched and disappears from this page. Companies already found stay in Leads.')) return;
+  DB.busy = true; DB.msg = ''; dbRender();
+  try {
+    await n8nPost('/dist-brands-save', { action, brand });
+    const L = (DB.data && DB.data.brands) || [], x = L.find(b => b.brand.toLowerCase() === brand.toLowerCase());
+    if(action === 'add'){ if(x){ x.active = true; } else L.push({ brand, active:true, done:0, ok:0, found:0, fresh:0, last:'' }); DB.msg = brand + ' added. It is searched from the next hourly run tonight, or press Search now.'; }
+    else if(x && action === 'remove') L.splice(L.indexOf(x), 1); else if(x) x.active = action === 'activate';
+  } catch(e){ DB.msg = 'Could not save: ' + e.message + '. Nothing changed.'; }
+  DB.busy = false; dbRender();
+}
+async function dbRun(){
+  try { await fetch(N8N_BASE.replace(/\/$/, '') + '/distributor-country-kick', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({ max:12 }) }); DB.msg = 'Search started. It takes several minutes; press Reload later to see the progress.'; }
+  catch(e){ DB.msg = 'Could not start the search: ' + e.message; }
+  dbRender();
 }
 function hubSafetyHTML(Q){
   const S = Q && Q.safety; if(!S) return '';
@@ -4718,7 +4907,7 @@ function hubQueueRows(){
     const q = r.q, c = r.c, low = !!q.below_min;
     let div = ''; if(r.first && low && !seenLow && ix > 0 && F.sort === 'fit' && FM) div = '<tr class="qdiv"><td colspan="7">Below Fit ' + FM + ' · lower priority. Still ready to write if it makes sense.</td></tr>';
     if(r.first && low) seenLow = true;
-    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r" style="width:96px"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><button class="x-btn p" style="padding:5px 12px;min-width:64px">Write</button>' + (r.first ? '<span onclick="event.stopPropagation()" style="display:flex;gap:10px;font-size:11.5px"><a href="#" style="color:var(--ink-soft);text-decoration:none" title="Edit this lead" onclick="qLeadEdit(' + r.i + ');return false">Edit</a><a href="#" style="color:var(--red);text-decoration:none" title="Remove this lead from outreach" onclick="qLeadDelete(' + r.i + ');return false">Delete</a></span>' : '') + '</div></td></tr>';
+    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r" style="width:110px;overflow-wrap:normal;word-break:normal;white-space:nowrap"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><button class="x-btn p" style="padding:5px 12px;min-width:64px">Write</button>' + (r.first ? '<span onclick="event.stopPropagation()" style="display:flex;gap:12px;font-size:11.5px;white-space:nowrap"><a href="#" style="color:var(--ink-soft);text-decoration:none" title="Edit this lead" onclick="qLeadEdit(' + r.i + ');return false">Edit</a><a href="#" style="color:var(--red);text-decoration:none" title="Remove this lead from outreach" onclick="qLeadDelete(' + r.i + ');return false">Delete</a></span>' : '') + '</div></td></tr>';
   }).join('') : '<tr><td colspan="7" class="x-empty">No lead matches these filters. Press Reset.</td></tr>';
 }
 HUB.sf = HUB.sf || { sender:'', from:'', to:'', q:'' };
@@ -5159,7 +5348,7 @@ async function lOpen(mk){
 function lDraw(){
   const L = HUB.lead.lead || {}, ev = HUB.lead.events || [];
   $x('lTitle').textContent = (L.company || L.name || HUB.leadKey) + (isNL(L.company || L.name) && _enIdx.m[HUB.leadKey] ? '  ·  ' + _enIdx.m[HUB.leadKey] : ''); $x('lSub').textContent = [L.country, L.channel, L.contact_name, L.contact_title, L.contact_email].filter(Boolean).join(' · ');
-  $x('lSummary').innerHTML = xSummaryHTML(ev, L);
+  $x('lSummary').innerHTML = xSummaryHTML(ev, L); lChannelsLoad();
   $x('lPills').innerHTML = (L.stage ? '<span class="x-pill ' + stageColor(L.stage) + '">' + escH(L.stage) + '</span>' : (L.status ? '' : '<span class="x-pill grey">Not contacted yet</span>')) + (L.status ? '<span class="x-pill ' + statusColor(L.status) + '">' + escH(L.status) + '</span>' : '');
   $x('lDossier').innerHTML = L.dossier ? '<label class="f" style="margin-top:16px">Company</label>' + xDossier(L.dossier) : '';
   const ck = Number(L.clicks) || 0; $x('lSignals').innerHTML = ck ? '<div class="x-note ' + (ck >= 2 ? 'amber' : 'blue') + '" style="margin-top:10px">' + (ck >= 2 ? '' : '') + '<b>Clicked ' + ck + ' time' + (ck === 1 ? '' : 's') + '</b>' + (L.last_click_at ? ', last on ' + xDate(L.last_click_at) : '') + '. This lead is opening the links in your signature.<div style="margin-top:4px">' + xClickChips(L.click_links) + '</div></div>' : '';
