@@ -4315,11 +4315,11 @@ function auMatch(v, brand, it){
 }
 function auVal(p){
   const d = AU.draft[p.id] || {}, num = (x, f) => (x === '' || x == null || !isFinite(Number(x))) ? NaN : Number(x);
-  return { enabled: p.enabled, fit_min: d.fit_min !== undefined ? num(d.fit_min) : p.fit_min, fit_max: d.fit_max !== undefined ? num(d.fit_max) : p.fit_max,
+  return { enabled: p.enabled, fit_min: auBand().min, fit_max: auBand().max,
     quota: d.quota !== undefined ? num(d.quota) : p.quota, countries: d.countries !== undefined ? d.countries : p.countries };
 }
 function auDirty(p){ const d = AU.draft[p.id]; if(!d) return false; const v = auVal(p);
-  return !(v.fit_min === p.fit_min && v.fit_max === p.fit_max && v.quota === p.quota && (v.countries || []).join('|') === (p.countries || []).join('|')); }
+  return !(v.quota === p.quota && (v.countries || []).join('|') === (p.countries || []).join('|')); }
 function auCalc(){
   const R = AU.rules, people = (R && R.people) || [];
   const held = {}; ((HUB.sent && HUB.sent.held) || []).forEach(h => { held[h.match_key] = h; });
@@ -4357,7 +4357,7 @@ function auCalc(){
   return { R, people, list, ready, n, stats, hasMode, running, perDay, masterOn: !!(R && R.master_on), test: !!(R && R.test_mode), limit: Number(R && R.daily_limit) || 0 };
 }
 function auMatchCount(p){
-  const v = auVal(p); if(!(v.fit_min >= 0 && v.fit_max >= v.fit_min)) return 0;
+  const v = auVal(p);
   let c = 0; auCalc().ready.forEach(it => { if(auMatch(v, p.brand, it)) c++; }); return c;
 }
 function auCountries(brand){
@@ -4370,6 +4370,16 @@ function auCss(){
   st.textContent = '.au-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:10px}.au-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.au-sw{position:relative;width:40px;height:23px;border-radius:12px;background:#C5CDBA;border:0;cursor:pointer;flex:none;padding:0}.au-sw:after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;transition:left .15s}.au-sw.on{background:#5F9E2F}.au-sw.on:after{left:19px}.au-grid{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;align-items:flex-start}.au-f{display:flex;flex-direction:column;font-size:11px;color:var(--ink-faint);gap:4px}.au-f input,.au-f select{padding:7px 9px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:13px;background:#fff;width:84px}.au-f select{width:auto;max-width:220px}.au-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px}.au-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 4px 3px 9px;border-radius:8px;background:#E9F1DF;color:#1F5C4A}.au-chip button{border:0;background:transparent;cursor:pointer;color:inherit;font-size:14px;line-height:1;padding:0 4px}.au-meta{font-size:12px;color:var(--ink-faint);margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}.au-off{opacity:.6}';
   document.head.appendChild(st);
 }
+function auBand(){ const b = (AU.rules && AU.rules.fit_band) || {}; return { min: Number(b.min) >= 0 ? Number(b.min) : 0, max: Number(b.max) >= 0 ? Number(b.max) : 50 }; }
+async function auBandSave(){
+  if(AU.busy) return; const el = $x('auBandMax'); const v = Number(el && el.value); const b = auBand();
+  if(!(el && el.value !== '' && isFinite(v) && Math.floor(v) === v && v >= b.min && v <= 100)){ showToast('Highest Fit must be a whole number from ' + b.min + ' to 100.'); return; }
+  if(v === b.max){ showToast('Nothing changed.'); return; }
+  AU.busy = true;
+  try { await setPost({ action:'set', changes:{ AUTO_FIT_MAX: v }, note:'Auto-send Fit band changed in the Auto-send tab' }); AU.rules.fit_band = { min: b.min, max: v }; showToast('Saved. Leads above Fit ' + v + ' now go to the Outreach Hub for review.'); await auLoad(); }
+  catch(e){ showToast('Not saved: ' + ((e.errors && e.errors.AUTO_FIT_MAX) || e.message)); }
+  AU.busy = false; auRender();
+}
 function auCard(p, K){
   const v = auVal(p), s = K.stats[p.id] || { sent:0, sched:0, held:0 }, ed = !!p.editable, dirty = auDirty(p), dis = ed ? '' : ' disabled';
   const chips = (v.countries || []).map((c, i) => '<span class="au-chip">' + escH(c) + (ed ? '<button title="Remove" onclick="auDelCountry(\'' + p.id + '\',' + i + ')">×</button>' : '') + '</span>').join('') || '<span style="font-size:12px;color:var(--ink-faint)">All countries</span>';
@@ -4381,8 +4391,7 @@ function auCard(p, K){
     '<button class="au-sw' + (p.enabled ? ' on' : '') + '" aria-label="' + (p.enabled ? 'Pause' : 'Start') + ' auto-send for ' + escH(p.name) + '" onclick="auToggleP(\'' + p.id + '\')"></button>' +
     '<span style="font-size:13px;font-weight:600;color:' + (p.enabled ? '#5F9E2F' : 'var(--ink-faint)') + '">' + (p.enabled ? 'Running' : 'Paused') + '</span><span style="flex:1"></span>' +
     '<span class="au-meta" style="margin:0">Sent today ' + s.sent + ' · Waiting ' + s.sched + ' · Held ' + s.held + '</span></div>' +
-    '<div class="au-grid"><label class="au-f">Fit from<input type="number" min="0" max="100" value="' + escH(isNaN(v.fit_min) ? '' : v.fit_min) + '" oninput="auField(\'' + p.id + '\',\'fit_min\',this.value)"' + dis + '></label>' +
-    '<label class="au-f">Fit to<input type="number" min="0" max="100" value="' + escH(isNaN(v.fit_max) ? '' : v.fit_max) + '" oninput="auField(\'' + p.id + '\',\'fit_max\',this.value)"' + dis + '></label>' +
+    '<div class="au-grid">' +
     '<label class="au-f">Emails per day<input type="number" min="0" max="50" value="' + escH(isNaN(v.quota) ? '' : v.quota) + '" oninput="auField(\'' + p.id + '\',\'quota\',this.value)"' + dis + '></label>' +
     '<div class="au-f" style="flex:1;min-width:240px">Countries (empty means all)<div class="au-chips">' + chips + (ed ? '<select onchange="auAddCountry(\'' + p.id + '\',this.value);this.value=\'\'"><option value="">+ Add country…</option>' + opts + '</select>' : '') + '</div></div></div>' +
     '<div class="au-meta"><span id="auMatch_' + p.id + '"><b>' + auMatchCount(p) + '</b> leads match these settings</span><span id="auDirty_' + p.id + '" style="color:#b45309">' + (dirty ? 'Unsaved changes' : '') + '</span><span style="flex:1"></span>' +
@@ -4404,12 +4413,11 @@ async function auRuleSave(id){
   const p = auFindP(id); if(!p || AU.busy) return;
   const v = auVal(p);
   if(!auDirty(p)){ showToast('Nothing to save yet: change a number or a country first.'); return; }
-  if(!(v.fit_min >= 0 && v.fit_max <= 100 && v.fit_min <= v.fit_max)){ AU.rowMsg[id] = { c:'red', t:'Fit needs two numbers from 0 to 100, with "from" not above "to".' }; auRender(); return; }
   if(!(v.quota >= 0 && v.quota <= 50 && Math.floor(v.quota) === v.quota)){ AU.rowMsg[id] = { c:'red', t:'Emails per day must be a whole number from 0 to 50.' }; auRender(); return; }
   AU.busy = true; AU.rowMsg[id] = { c:'blue', t:'Saving…' }; auRender();
   try {
-    const r = await auPost('/hub-auto-rule-save', { sender: id, fit_min: v.fit_min, fit_max: v.fit_max, quota: v.quota, countries: v.countries || [] });
-    Object.assign(p, { fit_min: r.fit_min, fit_max: r.fit_max, quota: r.quota, countries: r.countries || [], updated_at: r.updated_at, updated_by: r.updated_by, has_row: true });
+    const r = await auPost('/hub-auto-rule-save', { sender: id, quota: v.quota, countries: v.countries || [] });
+    Object.assign(p, { quota: r.quota, countries: r.countries || [], updated_at: r.updated_at, updated_by: r.updated_by, has_row: true });
     delete AU.draft[id]; AU.rowMsg[id] = { c:'green', t: r.changed === false ? 'Nothing changed.' : 'Saved. The next Auto-send run uses these settings.' };
   } catch(e){ AU.rowMsg[id] = { c:'red', t:'Not saved: ' + e.message }; }
   AU.busy = false; auRender();
@@ -4475,6 +4483,9 @@ function auRender(){
       '<button class="x-btn' + (K.masterOn ? '' : ' p') + '" onclick="auMaster()">' + (K.masterOn ? 'Pause all' : 'Turn on') + '</button></div>' +
       (K.limit > 0 && K.perDay > K.limit ? '<div class="x-note amber" style="margin:12px 0 0"><b>Daily send limit is ' + K.limit + '.</b> The auto plan (' + K.perDay + ') is higher, so the rest waits until the next day. Manual sends count against the same limit.</div>' : '') + '</div>';
     h += auStatus(K);
+    { const b = auBand(), adm = R.role === 'admin';
+      h += '<div class="x-panel" style="padding:12px 18px;margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><div style="font-size:13px;flex:1;min-width:260px;line-height:1.5"><b>Fit range sent automatically (same for everyone): ' + b.min + ' to ' + b.max + '.</b><br><span style="color:var(--ink-faint)">Leads above ' + b.max + ' wait in the Outreach Hub for someone to review and send by hand.</span></div>' +
+        (adm ? '<label class="au-f" style="margin:0">Highest Fit<input type="number" id="auBandMax" min="' + b.min + '" max="100" value="' + b.max + '" style="width:90px"></label><button class="x-btn p" onclick="auBandSave()">Save</button>' : '<span style="font-size:12px;color:var(--ink-faint)">Only the admin can change this.</span>') + '</div></div>'; }
     h += K.people.map(p => auCard(p, K)).join('');
     h += '<div style="font-size:12px;color:var(--ink-faint);margin:0 2px 12px">This list holds leads with a Fit below ' + escH((AU.q && AU.q.fit_min) || 50) + '. Leads at or above that are in To contact. ' + (K.hasMode ? '' : 'Sent and waiting counts stay at 0 until n8n patch 2 (Build_Sent) is applied.') + '</div>';
   }
@@ -5298,7 +5309,7 @@ const FU_GAP_DAYS = 5, MAX_EMAILS_UI = 7;
 function xEmailEvents(ev){   // fold the /hub-lead events into email "rounds": same email sent to several people becomes one card
   const out = [], map = {};
   (ev || []).forEach(e => {
-    if(e.kind === 'in'){ out.push({ dir:'in', at:e.at, who:String(e.title || '').replace(/^Reply from\s*/i, ''), subject:e.subject, body:e.body }); return; }
+    if(e.kind === 'in'){ out.push({ dir:'in', at:e.at, who:String(e.title || '').replace(/^Reply from\s*/i, ''), subject:e.subject, body:e.body, body_en:e.body_en, lang:e.lang, reply_class:e.reply_class }); return; }
     if(e.kind !== 'out') return;
     const m = /^Email\s*(\d*)\s+(\w+)\s+to\s+(.+)$/i.exec(String(e.title || '')) || [], seq = Number(m[1]) || 0, st = (m[2] || 'sent').toLowerCase(), who = m[3] || '';
     const key = seq + '|' + st + '|' + (e.subject || '') + '|' + String(e.body || '').slice(0, 160);
@@ -5340,7 +5351,7 @@ function xThreadHTML(ev){
     let h = '';
     if(x.dir === 'out' && x.seq !== lastSeq){ lastSeq = x.seq; h += '<div class="rd">' + (x.seq ? (x.seq === 1 ? 'First email' : 'Follow-up ' + (x.seq - 1) + ' · email ' + x.seq) : 'Email') + '</div>'; }
     if(x.dir === 'in') h += '<div class="rd">Their reply</div>';
-    const warn = x.dir === 'out' && x.state !== 'sent', body = String(x.body || '').trim();
+    const warn = x.dir === 'out' && x.state !== 'sent', body = (x.dir === 'in' && x.body_en && String(x.lang || '').toLowerCase() !== 'en') ? 'English translation:\n' + String(x.body_en).trim() : String(x.body || '').trim();
     const clicks = x.dir === 'out' && Object.keys(x.clicks).some(k => x.clicks[k] > 0) ? xClickChips(x.clicks) : '';
     const meta = x.dir === 'in'
       ? '<b>' + escH(x.who || 'Them') + '</b><span>' + xDate(x.at) + '</span>'
@@ -5370,6 +5381,20 @@ async function lOpen(mk){
   try { HUB.lead = await n8nGet('/hub-lead?match_key=' + encodeURIComponent(mk)); lDraw(); }
   catch(e){ $x('lTl').innerHTML = xErrBox('this lead', '/hub-lead', e); }
 }
+/* ---- incoming reply: label, English translation, who was in To/CC, people they pointed us to ---- */
+function xInIntel(e){
+  const CL = { interested:['green','Interested'], question:['blue','Asked a question'], referral:['amber','Passed us to someone else'], decline:['red','Declined'], auto_reply:['grey','Automatic reply'], bounce:['red','Bounced'], unsubscribe:['red','Asked to be removed'], other:['grey','Other'] }, c = CL[e.reply_class];
+  let h = '';
+  if(c) h += '<div style="margin:4px 0"><span class="x-pill ' + c[0] + '">' + c[1] + '</span>' + (e.lang && String(e.lang).toLowerCase() !== 'en' ? ' <span class="x-pill grey">' + escH(String(e.lang).toUpperCase()) + ' to EN</span>' : '') + '</div>';
+  else h += '<div style="font-size:12px;color:var(--ink-faint);margin:4px 0">Not read yet: the translation and label appear within about 10 minutes.</div>';
+  if(e.summary) h += '<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:4px"><b>Summary:</b> ' + escH(e.summary) + '</div>';
+  const rc = [e.to_list ? 'To: ' + e.to_list : '', e.cc_list ? 'CC: ' + e.cc_list : ''].filter(Boolean);
+  h += rc.length ? '<div style="font-size:12px;color:var(--ink-soft);margin-bottom:4px">' + rc.map(escH).join('<br>') + '</div>' : '<div style="font-size:12px;color:var(--ink-faint);margin-bottom:4px">To and CC are not recorded for this email yet.</div>';
+  if(e.ref_email) h += '<div class="x-note blue" style="margin:4px 0"><b>New contact from this reply:</b> ' + escH(e.ref_name || '') + (e.ref_title ? ' (' + escH(e.ref_title) + ')' : '') + ' ' + escH(e.ref_email) + '</div>';
+  const en = e.body_en && String(e.lang || '').toLowerCase() !== 'en';
+  h += en ? '<div class="b">' + escH(e.body_en) + '</div><details style="margin-top:4px"><summary style="font-size:12px;cursor:pointer;color:var(--ink-soft)">Original message</summary><div class="b">' + escH(e.body || '') + '</div></details>' : (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '');
+  return h;
+}
 function lDraw(){
   const L = HUB.lead.lead || {}, ev = HUB.lead.events || [];
   $x('lTitle').textContent = (L.company || L.name || HUB.leadKey) + (isNL(L.company || L.name) && _enIdx.m[HUB.leadKey] ? '  ·  ' + _enIdx.m[HUB.leadKey] : ''); $x('lSub').textContent = [L.country, L.channel, L.contact_name, L.contact_title, L.contact_email].filter(Boolean).join(' · ');
@@ -5387,7 +5412,7 @@ function lDraw(){
     nurture:[['revisit_date','Revisit on'],['note','Note']] };
   $x('lTl').innerHTML = ev.length ? '<div class="x-tl">' + ev.map(e => {
     const k = ['out', 'in', 'note', 'stage'].includes(e.kind) ? e.kind : 'stage', meta = e.meta || {}, rows = (KV[e.kind] || []).filter(p => meta[p[0]] != null && String(meta[p[0]]).trim() !== '');
-    return '<div class="x-ev ' + k + '"><div class="m">' + xDate(e.at) + (e.event_id ? ' <a href="#" style="font-size:11px;margin-left:6px" onclick="logEditTl(' + (HUB.lead.events || []).indexOf(e) + ');return false">edit date</a>' : '') + '</div><div class="t">' + escH(e.title || e.kind) + '</div>' + (e.click_links && Object.keys(e.click_links).length ? '<div style="margin-top:4px">' + xClickChips(e.click_links) + '</div>' : '') + (e.subject ? '<div style="color:var(--ink-soft);font-size:12px">Subject: ' + escH(e.subject) + '</div>' : '') + (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '') + (rows.length ? '<div class="kv">' + rows.map(p => '<span>' + p[1] + '</span><span>' + escH(meta[p[0]]) + '</span>').join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="x-empty">Nothing recorded for this lead yet.</div>';
+    return '<div class="x-ev ' + k + '"><div class="m">' + xDate(e.at) + (e.event_id ? ' <a href="#" style="font-size:11px;margin-left:6px" onclick="logEditTl(' + (HUB.lead.events || []).indexOf(e) + ');return false">edit date</a>' : '') + '</div><div class="t">' + escH(e.title || e.kind) + '</div>' + (e.click_links && Object.keys(e.click_links).length ? '<div style="margin-top:4px">' + xClickChips(e.click_links) + '</div>' : '') + (e.subject ? '<div style="color:var(--ink-soft);font-size:12px">Subject: ' + escH(e.subject) + '</div>' : '') + (e.kind === 'in' ? xInIntel(e) : (e.body ? '<div class="b">' + escH(e.body) + '</div>' : '')) + (rows.length ? '<div class="kv">' + rows.map(p => '<span>' + p[1] + '</span><span>' + escH(meta[p[0]]) + '</span>').join('') + '</div>' : '') + '</div>'; }).join('') + '</div>' : '<div class="x-empty">Nothing recorded for this lead yet.</div>';
 }
 function lAddMenu(){
   recReset();
@@ -6451,7 +6476,7 @@ const FLOW_LABEL = { AUTO_FIT_MIN:'Auto-send starts at Fit', AUTO_FIT_MAX:'Auto-
 const FLOW_KEYS = {
   gate:['AUTO_SWITCH','HOLD_UNCLEAR'],
   score:['MAX_LEADS_PER_RUN'],
-  fit:['FIT_MIN','AUTO_FIT_MAX'],
+  fit:['FIT_MIN'],
   write:['TARGET_MIN','TARGET_MAX','EMAIL_SUBJECT_MODE','REQUIRE_BRAND'],
   follow:['FOLLOWUP_AUTO','FOLLOWUP_SHARE','FOLLOWUP_GAPS','MAX_EMAILS','AUTO_MAX_EMAIL_NO']
 };
@@ -7187,7 +7212,7 @@ function supplyDraw(){
       '<div class="sp-st"><h4>OSM map drip</h4><div class="what">Releases a few scraped businesses as leads, all day.</div>' + kv('Release', onoff(C.OSM_DRIP_ENABLED)) + kv('Target per day', opNum(Number(C.OSM_DRIP_PER_DAY) || 0)) + kv('Entered the pool today', '<b>' + opNum(osmToday) + '</b>') + kv('Split by channel', escH(C.OSM_DRIP_SHARES || '—')) + kv('Stock left', stock.length ? stock.map(escH).join('<br>') : '—') + '</div>' +
       '<div class="sp-st"><h4>OSM scraper</h4><div class="what">Fills the stock of candidate businesses.</div>' + kv('Auto scrape', onoff(C.OSM_AUTO_SCRAPE)) + kv('Mode', escH(C.OSM_AUTO_SCRAPE_MODE || '—')) + kv('At least every', (C.OSM_AUTO_SCRAPE_MIN_HOURS ? (Math.ceil(Number(C.OSM_AUTO_SCRAPE_MIN_HOURS) * 10) / 10) + ' h' : '—')) + kv('Last scrape', lastScr + (C.OSM_AUTO_SCRAPE_LAST_PAIR ? '<br>' + escH(C.OSM_AUTO_SCRAPE_LAST_PAIR) : '')) + kv('Earliest next', nextScr ? (nextScr.getTime() <= now ? 'on the next hourly check' : nextScr.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })) : '—') + '</div>' +
       '<div class="sp-st"><h4>Business registry drip</h4><div class="what">Releases rows from the downloaded registry file.</div>' + kv('Release', onoff(C.REG_DRIP_ENABLED)) + kv('Countries', escH(C.REG_DRIP_COUNTRIES || '—')) + kv('Target per day', opNum(Number(C.REG_DRIP_PER_DAY) || 0)) + kv('Released today', '<b>' + opNum(rst.released_today) + '</b> of ' + opNum(Number(C.REG_DRIP_PER_DAY) || 0)) + kv('Entered the pool today', '<b>' + opNum(regToday) + '</b>') + kv('Rows without a website', escH(C.REG_NOWEB_SHARE || '0') + '% of releases') + '</div></div>' +
-      '<div class="sp-note">Auto-send: ' + onoff(C.AUTO_SEND_ENABLED) + ', test mode ' + onoff(C.TEST_MODE) + ', Fit ' + escH(C.AUTO_FIT_MIN || '?') + ' to ' + escH(C.AUTO_FIT_MAX || '?') + ', ' + escH(C.AUTO_DAILY_PER_PERSON || '?') + ' emails per person per day. Email address check: ' + escH(C.VERIFY_EMAIL || '—') + '.</div></div>';
+      '<div class="sp-note">Auto-send: ' + onoff(C.AUTO_SEND_ENABLED) + ', test mode ' + onoff(C.TEST_MODE) + ', Fit ' + escH(C.AUTO_FIT_MIN || '?') + ' to ' + escH(C.AUTO_FIT_MAX || '?') + '; the daily number per person is set in the Auto-send tab. Email address check: ' + escH(C.VERIFY_EMAIL || '—') + '.</div></div>';
   } else if(SP.opsErr){ swHtml = '<div class="x-note amber">The switches and stock could not be read (' + escH(SP.opsErr) + ').</div>'; }
 
   /* candidate stock (all map sources) + scrape queue */
