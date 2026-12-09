@@ -1685,6 +1685,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         <div class="x-tab" data-t="camp" onclick="hubTab('camp')">Seasonal</div>
         <div class="x-tab" data-t="li" onclick="hubTab('li')">LinkedIn <span id="hubCntLi" style="opacity:.6"></span></div>
       </div>
+      <div id="hubFu"></div>
       <div id="hubQueue"></div>
       <div id="hubAuto" style="display:none"></div>
       <div id="hubSent" style="display:none"></div>
@@ -4156,7 +4157,7 @@ async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading…';
   const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
   await Promise.all([job('queue', '/hub-queue', 'the queue'), job('sent', '/hub-sent', 'sent emails'), job('hist', '/hub-history', 'the history')]);
-  hubRender();
+  hubRender(); fuShow(HUB.tab || 'queue');
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
   $x('hubUpdated').innerHTML = bad ? '<span class="d" style="background:var(--amber)"></span> ' + (3 - bad) + ' of 3 sections loaded' : '<span class="d"></span> Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
 }
@@ -4167,6 +4168,85 @@ function hubTab(t){
   $x('hubLi').style.display = t === 'li' ? '' : 'none'; if(t === 'li' && !LO.data) loLoad();
   $x('hubAuto').style.display = t === 'auto' ? '' : 'none'; if(t === 'auto') auLoad();
   $x('hubCamp').style.display = t === 'camp' ? '' : 'none'; if(t === 'camp') cpLoad();
+  fuShow(t);
+}
+
+
+/* ---------- FOLLOW-UPS 1 to 7, one setup per tab (To contact = manual, Auto-send = auto). Saved in Hub_Config FOLLOWUP_MANUAL_CFG / FOLLOWUP_AUTO_CFG (JSON), through /hub-settings-save.
+   Hub_Read_API (Build_Queue) decides who is due; Auto_Plan sends the auto ones; the prompt per follow-up is EMAIL_PROMPT.<PERSON>.<CHANNEL>.FU<n> (Settings > Email > Prompts). ---------- */
+const FU_N = 7;
+const FUC = { loaded:false, busy:false, err:null, cfg:{ manual:null, auto:null }, draft:{ manual:null, auto:null }, legacy:{ max:7, autoMax:1, gap:5, gaps:[], fuAuto:false }, msg:null };
+function fuDefaults(kind){
+  const L = FUC.legacy, o = {};
+  for(let i = 1; i <= FU_N; i++){ const base = i < L.max; o[i] = { on: kind === 'manual' ? base : (base && L.fuAuto && i < L.autoMax), days: L.gaps[i - 1] || L.gap || 5 }; }
+  return o;
+}
+function fuParse(txt){
+  try { const j = JSON.parse(txt || ''); if(!j || typeof j !== 'object') return null; const o = {}; for(let i = 1; i <= FU_N; i++){ const r = j[String(i)] || {}; o[i] = { on: r.on === true, days: Math.max(1, Math.round(Number(r.days)) || 5) }; } return o; } catch(e){ return null; }
+}
+function fuCopy(o){ const c = {}; for(let i = 1; i <= FU_N; i++) c[i] = { on: !!o[i].on, days: o[i].days }; return c; }
+function fuKind(t){ return t === 'auto' ? 'auto' : t === 'queue' ? 'manual' : ''; }
+function fuShow(t){
+  const box = $x('hubFu'); if(!box) return;
+  if(!fuKind(t)){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  if(!FUC.loaded && !FUC.busy) fuLoad(); else fuRender();
+}
+async function fuLoad(){
+  if(!setTok()){ FUC.err = 'Admin token needed: unlock it in Settings first.'; FUC.loaded = false; fuRender(); return; }
+  FUC.busy = true; FUC.err = null; fuRender();
+  try {
+    const d = await n8nGet('/hub-settings?token=' + encodeURIComponent(setTok()));
+    if(!d.authed) throw new Error('Admin token not accepted. Unlock it again in Settings.');
+    const v = d.values || {}, num = (x, f) => { const n = Number(x); return isFinite(n) && x !== '' && x != null ? n : f; };
+    FUC.legacy = { max: num(v.MAX_EMAILS, 7), autoMax: num(v.AUTO_MAX_EMAIL_NO, 1), gap: num(v.FOLLOWUP_GAP_DAYS, 5), gaps: String(v.FOLLOWUP_GAPS || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x) && x > 0), fuAuto: /^(true|1|yes)$/i.test(String(v.FOLLOWUP_AUTO || '')) };
+    FUC.cfg.manual = fuParse(v.FOLLOWUP_MANUAL_CFG); FUC.cfg.auto = fuParse(v.FOLLOWUP_AUTO_CFG);
+    FUC.draft.manual = fuCopy(FUC.cfg.manual || fuDefaults('manual')); FUC.draft.auto = fuCopy(FUC.cfg.auto || fuDefaults('auto'));
+    FUC.loaded = true; FUC.err = null;
+  } catch(e){ FUC.err = e.message || String(e); FUC.loaded = false; }
+  FUC.busy = false; fuRender();
+}
+function fuChain(c){ let n = 0; for(let i = 1; i <= FU_N; i++){ if(c[i].on) n++; else break; } return n; }
+function fuDirty(kind){ const a = FUC.draft[kind], b = FUC.cfg[kind]; if(!a) return false; if(!b) return true; for(let i = 1; i <= FU_N; i++){ if(a[i].on !== b[i].on || a[i].days !== b[i].days) return true; } return false; }
+function fuToggle(kind, i, on){ FUC.draft[kind][i].on = !!on; FUC.msg = null; fuRender(); }
+function fuDays(kind, i, v){ const n = Math.round(Number(v)); FUC.draft[kind][i].days = isFinite(n) ? Math.min(90, Math.max(1, n)) : 5; FUC.msg = null; fuRender(); }
+function fuReset(kind){ FUC.draft[kind] = fuCopy(FUC.cfg[kind] || fuDefaults(kind)); FUC.msg = null; fuRender(); }
+async function fuSave(kind){
+  if(FUC.busy) return;
+  const m = FUC.draft.manual, a = FUC.draft.auto, nm = fuChain(m), na = fuChain(a);
+  if(kind === 'auto' && na > 0 && !(FUC.cfg.auto && fuChain(FUC.cfg.auto) > 0)){
+    if(!confirm('Auto-send will start writing and scheduling follow-ups for leads that were first emailed by auto-send (each is held for 24 hours before it goes out and can be cancelled in Sent & tracking). Only follow-ups whose prompt is filled will be written. Turn it on?')) return;
+  }
+  const ser = c => { const o = {}; for(let i = 1; i <= FU_N; i++) o[String(i)] = { on: !!c[i].on, days: c[i].days }; return JSON.stringify(o); };
+  const changes = { FOLLOWUP_MANUAL_CFG: ser(m), FOLLOWUP_AUTO_CFG: ser(a), MAX_EMAILS: String(1 + Math.max(nm, na)), AUTO_MAX_EMAIL_NO: String(1 + na), FOLLOWUP_AUTO: na > 0 ? 'TRUE' : 'FALSE' };
+  FUC.busy = true; FUC.msg = { c:'blue', t:'Saving…' }; fuRender();
+  try { await setPost({ action:'set', changes, note:'Follow-ups 1 to 7 (' + (kind === 'auto' ? 'Auto-send' : 'To contact') + ' tab)' }); FUC.cfg.manual = fuCopy(m); FUC.cfg.auto = fuCopy(a); FUC.msg = { c:'green', t:'Saved. The next queue refresh and the next Auto-send run use it.' }; showToast('Saved'); }
+  catch(e){ const er = e.errors || {}; FUC.msg = { c:'red', t:'Not saved: ' + (Object.values(er)[0] || e.message || e) }; }
+  FUC.busy = false; fuRender();
+}
+function fuRender(){
+  const box = $x('hubFu'); if(!box) return;
+  const kind = fuKind(HUB.tab); if(!kind){ box.style.display = 'none'; return; }
+  const title = kind === 'auto' ? 'Auto-send follow-ups' : 'Manual follow-ups';
+  const sub = kind === 'auto' ? 'For leads whose first email went out by auto-send. Auto_Plan writes and schedules these by itself (24 hours before sending, so you can still cancel).' : 'For leads you emailed by hand. When one is due it appears in this list as a follow-up for you to review and send. Nothing is sent by itself.';
+  if(FUC.err){ box.innerHTML = '<div class="x-panel" style="margin-bottom:12px"><b>' + title + '</b><div class="x-note amber" style="margin-top:8px">' + escH(FUC.err) + ' <button class="x-btn" onclick="fuLoad()">Try again</button></div></div>'; return; }
+  if(!FUC.loaded){ box.innerHTML = '<div class="x-panel" style="margin-bottom:12px"><b>' + title + '</b><div class="x-empty">Loading…</div></div>'; return; }
+  const c = FUC.draft[kind], n = fuChain(c), saved = !!FUC.cfg[kind], dirty = fuDirty(kind);
+  let rows = '', stopped = false;
+  for(let i = 1; i <= FU_N; i++){
+    const r = c[i], dim = stopped; if(!r.on) stopped = true;
+    rows += '<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border);' + (dim ? 'opacity:.45;' : '') + '">' +
+      '<label style="display:flex;align-items:center;gap:8px;min-width:150px;font-weight:600;cursor:pointer"><input type="checkbox" ' + (r.on ? 'checked ' : '') + 'onchange="fuToggle(\'' + kind + '\',' + i + ',this.checked)"> Follow-up ' + i + '</label>' +
+      '<span style="font-size:13px;color:var(--ink-soft)">send</span><input type="number" min="1" max="90" value="' + r.days + '" ' + (r.on ? '' : 'disabled ') + 'onchange="fuDays(\'' + kind + '\',' + i + ',this.value)" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"><span style="font-size:13px;color:var(--ink-soft)">days after ' + (i === 1 ? 'the first email' : 'follow-up ' + (i - 1)) + (dim ? ' · will not run, an earlier one is off' : '') + '</span></div>';
+  }
+  const head = n ? 'Follow-ups 1 to ' + n + ' are on' : 'All follow-ups are off';
+  box.innerHTML = '<div class="x-panel" style="margin-bottom:12px"><details' + (dirty || !saved ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">' + title + ' <span class="x-pill ' + (n ? 'green' : 'grey') + '" style="margin-left:8px">' + head + '</span>' + (saved ? '' : ' <span class="x-pill amber">not saved yet</span>') + (dirty ? ' <span class="x-pill amber">unsaved changes</span>' : '') + '</summary>' +
+    '<div class="x-sub" style="margin:8px 0">' + sub + '</div>' +
+    (saved ? '' : '<div class="x-note amber">Nothing saved here yet, so the old rule still applies (up to ' + FUC.legacy.max + ' emails per lead). Press Save to switch to this setup.</div>') +
+    rows +
+    '<div class="x-note blue" style="margin-top:10px">Each follow-up is written from its own prompt for that person and channel (Settings, Email, Prompts, pick the email in the sequence). If a prompt is empty, that follow-up is held and nothing is sent. Turn a follow-up on after its prompts are filled. If you turn one off, the ones after it stop too.</div>' +
+    (FUC.msg ? '<div class="x-note ' + FUC.msg.c + '" style="margin-top:8px">' + escH(FUC.msg.t) + '</div>' : '') +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button class="x-btn p" onclick="fuSave(\'' + kind + '\')"' + (FUC.busy || (!dirty && saved) ? ' disabled' : '') + '>Save</button><button class="x-btn" onclick="fuReset(\'' + kind + '\')"' + (dirty ? '' : ' disabled') + '>Discard changes</button></div></details></div>';
 }
 
 /* ---------- SEASONAL tab (Outreach Hub). Campaigns live in Hub_Config key CAMPAIGNS (JSON), saved through /hub-settings-save. Auto_Plan runs them. ---------- */
@@ -5767,7 +5847,8 @@ function bCopy(){ const b = HUB.brief; if(!b) return; const txt = b.sections.map
 /* ---------- SETTINGS v11 (talks to /hub-settings, /hub-settings-save) ---------- */
 const SET = { data:null, err:null, tok:null, tab:'flow', draft:{}, busy:false, pk:'EMAIL_PROMPT', pv:null, rk:'', ch:'' };
 /* ===== Prompts screen (Settings > Email Prompts). Talks to n8n Prompt_API: GET /hub-prompts, POST /hub-prompt-save ===== */
-const PR = { data: null, brand: '', person: '', sel: '', hist: null, dirty: false, busy: false, msg: null };
+const PR = { data: null, brand: '', person: '', sel: '', base: '', fu: 0, hist: null, dirty: false, busy: false, msg: null };
+function prKeyFor(base, fu){ return fu ? base + '.FU' + fu : base; }
 const PR_HIDE_CH = { ECOMMERCE: 1, DEFAULT: 1 };   // not shown: online stores are handled under Retail; no fallback prompt in the UI
 const PR_BRAND_LABEL = { ORIGHT: "O'right", PRO: "O'right PRO" };
 function prTok(){ return lsGet('oright_prompt_token') || lsGet('oright_admin_token') || ''; }
@@ -5780,7 +5861,7 @@ async function prCall(path, opt){
   return j;
 }
 function prPeople(brand){ return ((PR.data && PR.data.people) || []).filter(p => p.brand === brand); }
-function prPrompts(person){ return ((PR.data && PR.data.prompts) || []).filter(p => p.sender === person && !PR_HIDE_CH[p.channel]); }
+function prPrompts(person){ return ((PR.data && PR.data.prompts) || []).filter(p => p.sender === person && !PR_HIDE_CH[p.channel] && !p.fu); }
 function prCur(){ return PR.data && PR.data.prompts ? PR.data.prompts.find(p => p.key === PR.sel) : null; }
 function prChoose(brand, person, key){
   const people = (PR.data && PR.data.people) || [];
@@ -5790,8 +5871,10 @@ function prChoose(brand, person, key){
   const per = inBrand.find(p => p.id === person) || inBrand.find(p => p.id === prMe()) || inBrand[0];
   PR.brand = brand; PR.person = per ? per.id : '';
   const list = per ? prPrompts(per.id) : [];
-  const k = list.find(p => p.key === key) || list.find(p => p.exists) || list[0];
-  PR.sel = k ? k.key : '';
+  const bk = String(key || '').replace(/\.FU[1-7]$/, ''), fm = /\.FU([1-7])$/.exec(String(key || ''));
+  const k = list.find(p => p.key === bk) || list.find(p => p.exists) || list[0];
+  PR.base = k ? k.key : ''; if(fm && k && k.key === bk) PR.fu = Number(fm[1]);
+  PR.sel = prKeyFor(PR.base, PR.fu);
 }
 async function prLoad(keep){
   const tok = prTok(); if(!tok){ PR.data = null; prRender(); return; }
@@ -5819,7 +5902,9 @@ async function prLoadHist(){
 function prAskLeave(){ return !PR.dirty || confirm('You have unsaved changes in this prompt. Switch anyway?'); }
 function prSetBrand(b){ if(b === PR.brand || !prAskLeave()) return; prChoose(b, '', ''); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
 function prSetPerson(id){ if(id === PR.person || !prAskLeave()) return; prChoose(PR.brand, id, ''); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
-function prPick(key){ if(key === PR.sel || !prAskLeave()) return; PR.sel = key; PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
+function prFu(n){ if(n === PR.fu || !prAskLeave()) return; PR.fu = n; PR.sel = prKeyFor(PR.base, n); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
+function prCopyBase(){ const b = (PR.data && PR.data.prompts || []).find(x => x.key === PR.base), ta = document.getElementById('prText'); if(!b || !ta) return; if(ta.value.trim() && !confirm('Replace what is written here with the first-email prompt?')) return; ta.value = b.text || ''; prCount(); }
+function prPick(key){ if(key === PR.base || !prAskLeave()) return; PR.base = key; PR.sel = prKeyFor(key, PR.fu); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
 function prSaveKey(){
   const v = (document.getElementById('prKey').value || '').trim(); if(!v) return;
   lsSet('oright_prompt_token', v); document.getElementById('prKey').value = ''; PR.sel = ''; prLoad(false);
@@ -5830,7 +5915,7 @@ function prCount(){
   const ta = document.getElementById('prText'), c = document.getElementById('prCnt'); if(!ta || !c) return;
   prGrow();
   const n = ta.value.length, L = (PR.data && PR.data.limits) || {min_chars:200, max_chars:15000};
-  c.textContent = n.toLocaleString() + ' characters (allowed ' + L.min_chars + '–' + L.max_chars.toLocaleString() + ')'; c.style.color = (n < L.min_chars || n > L.max_chars) ? 'var(--red)' : 'var(--ink-faint)';
+  c.textContent = n.toLocaleString() + ' characters (allowed ' + L.min_chars + '–' + L.max_chars.toLocaleString() + ')'; c.style.color = ((n < L.min_chars && !(PR.fu && n === 0)) || n > L.max_chars) ? 'var(--red)' : 'var(--ink-faint)'; if(PR.fu && n === 0) c.textContent = 'Empty. This follow-up is held until you write a prompt (you can still save it empty).';
   const cur = prCur(); PR.dirty = !!cur && ta.value.replace(/\r\n/g,'\n').trim() !== String(cur.text || '').replace(/\r\n/g,'\n').trim();
   const st = document.getElementById('prDirty'); if(st) st.textContent = PR.dirty ? 'Unsaved changes' : '';
 }
@@ -5849,7 +5934,7 @@ async function prPost(body){
 function prSave(){
   const ta = document.getElementById('prText'), note = document.getElementById('prNote');
   if(!ta || PR.busy) return;
-  if(!PR.dirty){ showToast('Nothing to save yet: change the text first.'); return; }
+  if(!PR.dirty){ if(PR.fu && !ta.value.trim()){ PR.msg = {c:'blue', t:'Follow-up ' + PR.fu + ' is saved as empty. Nothing is sent for this step until you write a prompt.'}; prRender(); return; } showToast('Nothing to save yet: change the text first.'); return; }
   prPost({ action:'save', key: PR.sel, text: ta.value, note: note ? note.value : '' });
 }
 function prRestore(v){
@@ -5886,18 +5971,20 @@ function prRender(){
   const personRow = (admin ? '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Person</div>' : '<div style="margin:12px 0 4px;font-size:12.5px;font-weight:600">Your prompts</div>') +
     '<div>' + shown.map(p => prPill(escH(p.name), p.id === PR.person, "prSetPerson('" + p.id + "')", admin ? '' : ' <span style="opacity:.7;font-weight:500">· ' + PR_BRAND_LABEL[p.brand] + '</span>')).join('') + '</div>';
   const mine = prPrompts(PR.person);
-  const chips = mine.map(p => prPill((p.exists ? '● ' : '○ ') + escH(p.label), p.key === PR.sel, "prPick('" + p.key + "')")).join('');
+  const doneOf = bk => [0,1,2,3,4,5,6,7].filter(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(bk, n)); return pp && pp.exists; }).length;
+  const chips = mine.map(p => prPill(escH(p.label), p.key === PR.base, "prPick('" + p.key + "')", ' <span style="opacity:.75;font-weight:500">· ' + doneOf(p.key) + '/8</span>')).join('');
+  const tree = PR.base ? '<div style="margin:2px 0 12px 16px;border-left:2px solid var(--border);padding-left:16px">' + [0,1,2,3,4,5,6,7].map(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(PR.base, n)), on = n === PR.fu, has = pp && pp.exists; return '<div onclick="prFu(' + n + ')" style="position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 12px;border:1px solid ' + (on ? 'var(--brand)' : 'var(--border)') + ';border-radius:9px;font-size:12.5px;font-weight:600;' + (on ? 'background:var(--brand);color:#fff;' : 'background:#fff;') + '"><span style="position:absolute;left:-18px;top:50%;width:16px;border-top:2px solid var(--border)"></span><span>' + (has ? '●' : '○') + '</span><span>' + (n ? 'Follow-up ' + n : 'First email') + '</span><span style="margin-left:auto;font-weight:500;opacity:.75">' + (has ? 'written' : 'empty') + '</span></div>'; }).join('') + '</div>' : '';
   const hist = (PR.hist || []).map(h => '<div class="hs-r"><div class="hs-h"><b>v' + h.version + '</b><span class="x-pill">' + escH(h.action || 'save') + '</span><span>' + escH(h.by) + '</span><span class="hs-t">' + escH(prFmt(h.at)) + '</span></div>' + (h.note ? '<div class="hs-d">' + escH(h.note) + '</div>' : '') + '<div style="font-size:12px;color:var(--ink-faint)">' + (h.chars || 0).toLocaleString() + ' characters</div><button class="x-btn" onclick="prView(' + h.version + ')">View</button> <button class="x-btn" onclick="prRestore(' + h.version + ')">Restore</button></div>').join('') || '<div class="x-empty">No saved versions yet. The first save keeps a copy of the current prompt as version 1.</div>';
   const per = people.find(p => p.id === PR.person);
   box.innerHTML =
     '<div class="x-panel"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><div class="x-sub" style="font-weight:700">Email prompts</div><div style="font-size:12.5px;color:var(--ink-faint)">' + (admin ? 'Admin key: you can edit every person.' : 'Team key: you edit your own prompts only.') + '</div></div><button class="x-btn" onclick="prForget()">Lock</button></div>' +
     '<div class="x-note amber" style="margin-top:10px">Changes go live at the next email generated, including the next Auto-send run. Test with one lead before a big batch. Each save keeps the previous version, so you can restore it.</div>' +
     brandRow + personRow +
-    '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Channel <span style="font-weight:400;color:var(--ink-faint)">● has a prompt · ○ empty</span></div><div>' + chips + '</div>' +
+    '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Channel <span style="font-weight:400;color:var(--ink-faint)">Pick a channel, then the email in its sequence. ● written · ○ empty. An empty follow-up is held, nothing is sent.</span></div><div>' + chips + '</div>' + tree +
     (PR.msg ? '<div class="x-note ' + PR.msg.c + '">' + escH(PR.msg.t) + '</div>' : '') +
     (cur ? '<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px"><b>' + escH((per ? per.name : '') + ' · ' + cur.label) + '</b><span style="color:var(--ink-faint);font-size:12px">' + (cur.updated_at ? 'Last saved ' + escH(prFmt(cur.updated_at)) : 'Not saved yet') + (cur.last_by ? ' by ' + escH(cur.last_by) : '') + '</span></div>' +
       '<textarea id="prText" oninput="prCount()" onchange="prCount()" onkeyup="prCount()" spellcheck="false" style="width:100%;min-height:260px;overflow:hidden;resize:none;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55">' + escH(cur.text) + '</textarea>' +
-      '<div style="display:flex;justify-content:space-between;font-size:12px;margin:4px 0"><span id="prCnt"></span><span id="prDirty" style="color:var(--amber,#b7791f);font-weight:600"></span></div>' +
+      (PR.fu ? '<div style="font-size:12px;margin:2px 0 4px"><a href="#" onclick="prCopyBase();return false" style="color:var(--brand)">Start from the first-email prompt</a></div>' : '') + '<div style="display:flex;justify-content:space-between;font-size:12px;margin:4px 0"><span id="prCnt"></span><span id="prDirty" style="color:var(--amber,#b7791f);font-weight:600"></span></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="prNote" maxlength="200" placeholder="What did you change? (optional)" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--border);border-radius:9px"><button id="prSave" class="x-btn p" onclick="prSave()"' + (PR.busy ? ' disabled' : '') + '>Save</button></div>' +
       '<div class="x-sub" style="font-weight:700;margin-top:16px">Version history</div><div id="prViewBox"></div>' + hist + '</div>' : '<div class="x-empty" style="margin-top:10px">No prompt for this channel.</div>') +
     '</div>';
@@ -6011,7 +6098,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['keys','API Keys'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['models','AI models'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -6025,7 +6112,7 @@ function setUnlock(){
   const v = ($x('setTokIn').value || '').trim(); if(!v) return; lsSet('oright_admin_token', v); setLoad();
 }
 function setLock(){ lsSet('oright_admin_token', null); setLoad(); }
-function setTab(t){ SET.tab = t; setDraw(); if(t === 'keys' && !KEYS.data && !KEYS.busy) keysLoad(); }
+function setTab(t){ SET.tab = t; setDraw(); }
 function setField(r, v){
   const id = 'sf_' + r.k, cur = (SET.data.values || {})[r.k], dv = SET.draft[r.k] !== undefined ? SET.draft[r.k] : cur, changed = SET.draft[r.k] !== undefined && String(SET.draft[r.k]) !== String(cur);
   let inp;
@@ -6363,88 +6450,11 @@ function setTabPrompts(){
   return '<div class="x-note blue">Every email is built in layers: <b>main prompt</b> + <b>brand</b> (O\'right or O\'right PRO) + <b>language</b>. The local language goes on top, English below. Each save is a new version you can restore.</div>' +
     '<div class="pm"><div class="x-panel pm-l">' + setPromptsList() + '</div><div class="x-panel">' + setPromptEditor() + '</div></div>' + setMapHtml();
 }
-/* ----- tab: API keys. Talks to n8n Keys_API: POST /keys-api. Keys are write-only: the server never sends a key back. ----- */
-const KEYS = { data:null, err:null, busy:false, rep:null, add:null };
-const KEY_PROV = [
-  ['groq', 'Groq', 'Powers the AI Advisor, the report and the settings checks. Get a key at console.groq.com. A new Groq key is tested before it is saved.', 'Key ID'],
-  ['tavily', 'Tavily', 'Web search used to verify new leads. Free keys have 1,000 credits.', 'Label (e.g. the account email)'],
-  ['tinyfish', 'TinyFish', 'Reads and searches company websites: distributor discovery, LinkedIn finder, enrichment.', 'Label (e.g. the account email)']
-];
-async function keysPost(body){
-  const res = await fetch(N8N_BASE + '/keys-api', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=UTF-8' }, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
-  let d = null; try { d = await res.json(); } catch(e){}
-  if(!res.ok || !d || d.ok === false){
-    const m = { UNAUTHORIZED:'Admin token not accepted. Lock and unlock Settings again.', KEY_FORMAT:'That does not look like a key (8-400 characters, no spaces).', KEY_REJECTED_BY_GROQ:'Groq rejected this key, so it was not saved.', GROQ_UNREACHABLE:'Could not reach Groq to test the key. Try again in a minute.', ID_REQUIRED:'Fill in the name/ID first.', EMAIL_PROVIDER_REQUIRED:'Pick which email finder this key is for.' };
-    throw new Error((d && m[d.error]) || (d && (d.error || d.message)) || ('HTTP ' + res.status));
-  }
-  return d;
-}
-async function keysLoad(){
-  KEYS.busy = true; KEYS.err = null; setDraw();
-  try { KEYS.data = await keysPost({ action:'list' }); } catch(e){ KEYS.err = e.message; }
-  KEYS.busy = false; setDraw();
-}
-function keysRow(pv, r){
-  const det = [];
-  if(r.Provider) det.push(escH(r.Provider));
-  if(r.Stage) det.push('stage ' + escH(r.Stage));
-  if(r.Credits_Limit) det.push(escH(r.Credits_Used || '0') + ' / ' + escH(r.Credits_Limit) + ' credits');
-  if(r.Exhausted && /true/i.test(r.Exhausted)) det.push('<span class="x-pill red">exhausted</span>');
-  if(r.Monthly_Limit_USD) det.push('limit $' + escH(r.Monthly_Limit_USD));
-  if(r.Note) det.push(escH(r.Note));
-  const keyTxt = r.empty ? '<span class="x-pill red">no key</span>' : ('set' + (r.key_tail ? ' · ends …' + escH(r.key_tail) : '') + ' · ' + r.key_len + ' chars' + (r.suspect_short ? ' <span class="x-pill amber">short, check it</span>' : ''));
-  const rep = KEYS.rep && KEYS.rep.p === pv && KEYS.rep.id === r.id;
-  const idq = escH(JSON.stringify(r.id)).replace(/'/g, '&#39;');
-  return '<tr><td><b>' + escH(r.id || '(blank)') + '</b>' + (r.Key_Label && r.Key_Label !== r.id ? '<div class="sf-h">' + escH(r.Key_Label) + '</div>' : '') + '</td><td><span class="x-pill ' + (r.active ? 'green' : 'grey') + '">' + (r.active ? 'Active' : 'Off') + '</span></td><td>' + (det.join(' · ') || '') + '</td><td>' + keyTxt + '</td><td style="white-space:nowrap">' +
-    (rep ? '<input type="password" id="keRep" placeholder="Paste the new key" autocomplete="off" style="width:190px"> <button class="x-btn p" onclick="keysReplace()">Save</button> <button class="x-btn" onclick="KEYS.rep=null;setDraw()">Cancel</button>'
-         : '<button class="x-btn" onclick="KEYS.rep={p:\'' + pv + '\',id:' + idq + '};setDraw()">Replace key</button> <button class="x-btn" onclick="keysToggle(\'' + pv + '\',' + idq + ',' + (r.active ? 'false' : 'true') + ')">' + (r.active ? 'Switch off' : 'Switch on') + '</button>') + '</td></tr>';
-}
-function keysPanel(k){
-  const pv = k[0], rows = ((KEYS.data.providers || {})[pv] || []).filter(r => r.id || !r.empty);
-  const on = rows.filter(r => r.active).length, ad = KEYS.add && KEYS.add.p === pv;
-  let h = '<div class="x-panel" style="margin-top:14px"><h3>' + k[1] + ' <span class="x-pill ' + (on ? 'green' : 'red') + '">' + on + ' active of ' + rows.length + '</span></h3><div class="x-sub">' + escH(k[2]) + '</div>';
-  h += rows.length ? '<table class="st-t"><tr><td class="sf-h">Name</td><td class="sf-h">Status</td><td class="sf-h">Info</td><td class="sf-h">Key</td><td></td></tr>' + rows.map(r => keysRow(pv, r)).join('') + '</table>' : '<div class="x-empty">No keys yet.</div>';
-  if(ad){
-    h += '<div class="sf-act" style="flex-wrap:wrap;gap:8px;margin-top:10px"><input id="keAddId" placeholder="' + escH(k[3]) + '" style="width:230px" value="' + escH(KEYS.add.id || '') + '">' +
-      (pv === 'email' ? '<select id="keAddProv"><option value="">Which finder?</option>' + ['Hunter', 'Icypeas', 'Prospeo', 'Tomba', 'Datagma'].map(x => '<option>' + x + '</option>').join('') + '</select>' : '') +
-      '<input id="keAddKey" type="password" placeholder="Paste the key" autocomplete="off" style="width:240px"><button class="x-btn p" onclick="keysAdd(\'' + pv + '\')">Add key</button><button class="x-btn" onclick="KEYS.add=null;setDraw()">Cancel</button></div>';
-  } else h += '<div class="sf-act"><button class="x-btn" onclick="keysOpenAdd(\'' + pv + '\')">+ Add a key</button></div>';
-  return h + '</div>';
-}
-function keysOpenAdd(pv){
-  const rows = (KEYS.data.providers || {})[pv] || []; let id = '';
-  if(pv === 'groq' || pv === 'email'){ const pre = pv === 'groq' ? 'GROQ' : 'KEY'; const nums = rows.map(r => { const m = String(r.id).match(/-(\d+)$/); return m ? +m[1] : 0; }); id = pre + '-' + (Math.max(0, ...nums) + 1); }
-  KEYS.add = { p:pv, id:id }; KEYS.rep = null; setDraw();
-}
-async function keysAdd(pv){
-  if(KEYS.busy) return; const id = ($x('keAddId').value || '').trim(), key = ($x('keAddKey').value || '').trim(), ep = $x('keAddProv') ? $x('keAddProv').value : '';
-  if(!id){ showToast('Fill in the name first'); return; }
-  const ex = ((KEYS.data.providers || {})[pv] || []).some(r => String(r.id).toLowerCase() === id.toLowerCase());
-  if(ex){ showToast('That name already exists. Use Replace key on its row.'); return; }
-  if(pv === 'email' && !ep){ showToast('Pick which email finder this key is for'); return; }
-  const body = { action:'add', provider:pv, id:id, key:key, label:id }; if(pv === 'email'){ body.email_provider = ep; body.id = ep.toUpperCase() + '-' + id.replace(/^KEY-/, ''); if(((KEYS.data.providers || {}).email || []).some(r => String(r.id).toLowerCase() === body.id.toLowerCase())){ showToast(body.id + ' already exists. Use another number or Replace key.'); return; } }
-  KEYS.busy = true;
-  try { await keysPost(body); showToast('Key added'); KEYS.add = null; KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
-  KEYS.busy = false; setDraw();
-}
-async function keysReplace(){
-  if(KEYS.busy || !KEYS.rep) return; const key = ($x('keRep').value || '').trim(); if(!key){ showToast('Paste the new key first'); return; }
-  const r = KEYS.rep; KEYS.busy = true;
-  try { await keysPost({ action:'replace', provider:r.p, id:r.id, key:key }); showToast('Key replaced and switched on'); KEYS.rep = null; KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
-  KEYS.busy = false; setDraw();
-}
-async function keysToggle(pv, id, active){
-  if(KEYS.busy) return; if(!active && !confirm('Switch off ' + id + '? Workflows stop using it right away. You can switch it on again.')) return;
-  KEYS.busy = true;
-  try { await keysPost({ action:'set_active', provider:pv, id:id, active:active }); showToast(active ? 'Switched on' : 'Switched off'); KEYS.busy = false; await keysLoad(); return; } catch(e){ showToast('Not saved: ' + e.message); }
-  KEYS.busy = false; setDraw();
-}
-function setTabKeys(){
-  if(KEYS.err) return '<div class="x-panel"><div class="x-note red">Could not load the keys: ' + escH(KEYS.err) + '</div><div class="sf-act"><button class="x-btn" onclick="keysLoad()">Try again</button></div></div>';
-  if(!KEYS.data) return '<div class="x-panel"><div class="x-empty">Loading keys... this can take a minute when n8n is busy.</div></div>';
-  return '<div class="x-note blue">Keys are <b>write-only</b>: you can add, replace and switch them off here, but a key is never shown again after you save it (only its length and last 4 characters). Switching a key off stops every workflow from using it. Deleting keys is done in the sheet "API KEY Pool".</div>' +
-    KEY_PROV.map(keysPanel).join('') +
-    '<div class="x-panel" style="margin-top:14px"><h3>Not in this list yet</h3><div class="x-sub"><b>OpenAI</b> and <b>Anymail</b> are n8n credentials, so they cannot be changed from the dashboard yet. Anymail is moved into this list in the next step; OpenAI: n8n, Credentials, "OpenAI Oright".</div><div class="sf-act"><button class="x-btn" onclick="keysLoad()">Refresh</button></div></div>';
+/* ----- tab: AI models. One model per task (IT task map). Saved in Hub_Config through Hub_Settings. ----- */
+function setTabModels(){
+  return setWarnHtml() +
+    '<div class="x-note blue">Which OpenAI model does each job use. <b>Luna</b> is cheap and fast (short summaries, classification). <b>Sol</b> is the main model (advisor, reports, briefs). <b>Astra</b> is premium: keep it for manual deep analysis, never for scheduled jobs. A change applies to the next request. Model names: gpt-6-luna, gpt-6.2-sol, gpt-6.2-astra.</div>' +
+    setGroupHtml(['models']) + setSaveBar();
 }
 /* ----- tab: system status ----- */
 function setTabStatus(){
@@ -6453,8 +6463,8 @@ function setTabStatus(){
     '<div class="x-panel"><h3>OpenAI</h3><div class="x-sub">Writes the emails and scores the leads.</div>' +
     '<div class="x-note green">Connected through n8n (credential "OpenAI Oright"). Nothing to enter in this dashboard.</div>' +
     '<div class="x-sub">To change the key: n8n, Credentials, OpenAI Oright. To check the balance: platform.openai.com, Usage.</div></div>' +
-    '<div class="x-panel"><h3>TinyFish</h3><div class="x-sub">Reads company websites for enrichment.</div>' +
-    '<div class="x-note blue">Manage the TinyFish keys in the <b>API Keys</b> tab (add, replace, switch off). Key values are never shown here.</div></div></div>';
+    '<div class="x-panel"><h3>TinyFish, Tavily, Anymail</h3><div class="x-sub">Read company websites, verify new leads, find emails.</div>' +
+    '<div class="x-note blue">Managed in n8n (Credentials). Each job has its own credential, so one key running out only stops that job. Nothing to enter in this dashboard, and no key is stored in Google Sheets.</div></div></div>';
   h += '<div class="x-panel" style="margin-top:14px"><h3>Switches</h3><div class="x-sub">These are normal settings, change them on the Sending & safety or Scoring tabs.</div><table class="st-t">' +
     [['Test mode', S.test_mode ? 'On: only test addresses can receive email' : 'Off: real emails can go out'], ['Switch channel automatically', (SET.data.values.AUTO_SWITCH === 'TRUE') ? 'On' : 'Off'], ['Hold unclear channels for review', (SET.data.values.HOLD_UNCLEAR === 'TRUE') ? 'On' : 'Off']].map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') + '</table></div>';
   return h;
@@ -6554,7 +6564,7 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, keys:setTabKeys, hist:setTabHist }[SET.tab])();
+    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, models:setTabModels, hist:setTabHist }[SET.tab])();
   setBarDraw(); setGrow(box);
 }
 
@@ -6594,13 +6604,13 @@ function pipeInsDraw(){
 /* ---------- BRAND on a lead (O'right <-> O'right PRO) ---------- */
 const BRAND_NAME = { ORIGHT:"O'right", PRO:"O'right PRO" };
 function ldBrandPill(l){ return String(l.Brand || '').toUpperCase() === 'PRO' ? '<span class="hb p" style="margin-left:6px" title="O\'right PRO">PRO</span>' : ''; }
-const BR_SRC = { manual:'set by you', website:'from the website', channel:'guess from channel', default:'default guess' };
+const BR_SRC = { manual:'set by you', pro_verified:'verified distributor of a searched brand', website:'from the website', channel:'guess from channel', default:'default guess' };
 function ldBrandHTML(L){
   const cur = String(L.Brand || '').toUpperCase(), prev = String(L.Brand_Prev || '').toUpperCase(), src = String(L.Brand_Source || '').toLowerCase();
   const other = cur === 'PRO' ? 'ORIGHT' : 'PRO';
   const mk = L.Match_Key || (ldCurrent && ldCurrent.mk) || '';
   const sched = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk && /^(scheduled|queued)$/i.test(r.status || '')).length;
-  return '<div class="ld-sec"><h4>Brand</h4>' + ldKV([['Current brand', cur ? '<b>' + escH(BRAND_NAME[cur] || cur) + '</b> <span class="x-pill ' + (src === 'manual' || src === 'website' ? 'green' : 'amber') + '">' + escH(BR_SRC[src] || 'rough guess') + '</span>' + (L.Brand_Evidence ? '<div class="ld-quote" style="margin-top:6px">“' + escH(L.Brand_Evidence) + '”</div>' + enTag(enOf(L, 'Brand_Evidence')) : '') : '<span style="color:var(--ink-faint)">Not set yet. The channel default is used (Settings → Prompts).</span>']].concat(prev && String(L.Human_Verdict || '') === 'BrandChanged' ? [['Moved from', escH(BRAND_NAME[prev] || prev)]] : [])) +
+  return '<div class="ld-sec"><h4>Brand</h4>' + ldKV([['Current brand', cur ? '<b>' + escH(BRAND_NAME[cur] || cur) + '</b> <span class="x-pill ' + (src === 'manual' || src === 'website' || src === 'pro_verified' ? 'green' : 'amber') + '">' + escH(BR_SRC[src] || 'rough guess') + '</span>' + (L.Brand_Evidence ? '<div class="ld-quote" style="margin-top:6px">“' + escH(L.Brand_Evidence) + '”</div>' + enTag(enOf(L, 'Brand_Evidence')) : '') : '<span style="color:var(--ink-faint)">Not set yet. The channel default is used (Settings → Prompts).</span>']].concat(prev && String(L.Human_Verdict || '') === 'BrandChanged' ? [['Moved from', escH(BRAND_NAME[prev] || prev)]] : [])) +
     '<div class="row" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><select class="ld-input" id="ldBrSel" style="flex:1;min-width:150px"><option value="ORIGHT"' + (other === 'ORIGHT' ? ' selected' : '') + '>' + BRAND_NAME.ORIGHT + '</option><option value="PRO"' + (other === 'PRO' ? ' selected' : '') + '>' + BRAND_NAME.PRO + '</option></select><button class="btn-secondary" onclick="ldChangeBrand()">Move to this brand</button></div>' +
     '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;margin-top:8px;line-height:1.5"><input type="checkbox" id="ldBrRescore" style="margin-top:3px"><span>Score again with the new brand\'s rubric. Only tick this if you have created a rubric for that brand; otherwise the score stays the same anyway.</span></label>' +
     (sched ? '<div class="x-note amber"><b>' + sched + ' email' + (sched > 1 ? 's are' : ' is') + ' already scheduled</b> for this lead and will go out with the old brand\'s wording. Cancel or rewrite them in the Outreach Hub.</div>' : '') +
