@@ -6367,10 +6367,8 @@ function setTabPrompts(){
 const KEYS = { data:null, err:null, busy:false, rep:null, add:null };
 const KEY_PROV = [
   ['groq', 'Groq', 'Powers the AI Advisor, the report and the settings checks. Get a key at console.groq.com. A new Groq key is tested before it is saved.', 'Key ID'],
-  ['tavily', 'Tavily', 'Web search used by enrichment. Free keys have 1,000 credits.', 'Label (e.g. the account email)'],
-  ['tinyfish', 'TinyFish', 'Reads and searches company websites: distributor discovery, LinkedIn finder, enrichment.', 'Label (e.g. the account email)'],
-  ['apify', 'Apify', 'Instagram follower fetch and other scraping.', 'Owner (a name, must be unique)'],
-  ['email', 'Email finders', 'Hunter, Icypeas, Prospeo, Tomba and Datagma, used one after another to find a person\'s email.', 'Key ID']
+  ['tavily', 'Tavily', 'Web search used to verify new leads. Free keys have 1,000 credits.', 'Label (e.g. the account email)'],
+  ['tinyfish', 'TinyFish', 'Reads and searches company websites: distributor discovery, LinkedIn finder, enrichment.', 'Label (e.g. the account email)']
 ];
 async function keysPost(body){
   const res = await fetch(N8N_BASE + '/keys-api', { method:'POST', headers:{ 'Content-Type':'text/plain;charset=UTF-8' }, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
