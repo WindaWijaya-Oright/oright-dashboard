@@ -264,6 +264,12 @@
   .hch{display:inline-block; font-size:10.5px; font-weight:700; padding:2px 9px; border-radius:6px; white-space:nowrap; line-height:1.5; border:1px solid transparent;}
   tr.row.br-o td:first-child{box-shadow:inset 4px 0 0 #6FA823;} tr.row.br-p td:first-child{box-shadow:inset 4px 0 0 #14302B;}
   tr.row.lowfit{opacity:.62;} tr.row.lowfit:hover{opacity:1;}
+tr.row.st-hold{background:#F1F2EE;color:#8A918A;} tr.row.st-hold b{color:#7A817A;} tr.row.st-hold:hover{background:#E9EBE5;}
+tr.row.st-snoozed{background:#EEF5FA;box-shadow:inset 3px 0 0 #3B82B6;} tr.row.st-snoozed:hover{background:#E2EEF6;}
+tr.row.st-declined{background:#FAFAF8;color:#9AA09A;} tr.row.st-declined b{text-decoration:line-through;text-decoration-thickness:1.5px;} tr.row.st-declined td{opacity:.8;}
+.lnote{margin-top:4px;font-size:12px;line-height:1.35;color:#5B6B5F;background:#FFF9E6;border-left:3px solid #E6C84A;padding:3px 7px;border-radius:0 6px 6px 0;max-width:100%;overflow-wrap:anywhere}
+tr.row.st-snoozed .lnote{background:#E3EFF8;border-left-color:#3B82B6;color:#1B5578} tr.row.st-hold .lnote{background:#E8EAE4;border-left-color:#A3A9A2;color:#6B726B} tr.row.st-declined .lnote{background:#F0F0EE;border-left-color:#B5B8B2;color:#7A7F79}
+.x-pill.snz{background:#DCEBF6;color:#1B5578}.x-pill.dcl{background:#2B2F2B;color:#fff}.x-pill.hld{background:#D9DCD6;color:#4B524B}
   tr.qdiv td{background:#F0F3E9; color:var(--ink-soft); font-size:11.5px; font-weight:700; padding:7px 14px; letter-spacing:.2px;}
   .bseg{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;}
   .bseg button{display:flex; align-items:center; gap:8px; border:1.5px solid var(--border); background:var(--panel); border-radius:11px; padding:8px 14px; font:inherit; font-size:13px; font-weight:700; color:var(--ink-soft); cursor:pointer;}
@@ -4156,7 +4162,7 @@ function lBack(){ if(!recMayClose()) return; $x('xForm').classList.remove('on');
 async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading…';
   const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
-  await Promise.all([job('queue', '/hub-queue', 'the queue'), job('sent', '/hub-sent', 'sent emails'), job('hist', '/hub-history', 'the history')]);
+  await Promise.all([job('queue', hubQueueUrl(), 'the queue'), job('sent', '/hub-sent', 'sent emails'), job('hist', '/hub-history', 'the history')]);
   hubRender(); fuShow(HUB.tab || 'queue');
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
   $x('hubUpdated').innerHTML = bad ? '<span class="d" style="background:var(--amber)"></span> ' + (3 - bad) + ' of 3 sections loaded' : '<span class="d"></span> Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
@@ -4678,7 +4684,7 @@ async function liSave(i){
 let _liQT = null;
 function liQueueRefresh(){
   clearTimeout(_liQT);
-  _liQT = setTimeout(async () => { try { HUB.queue = await n8nGet('/hub-queue'); HUB.errs.queue = null; hubRender(); } catch(e){} }, 4000);
+  _liQT = setTimeout(async () => { try { HUB.queue = await n8nGet(hubQueueUrl()); HUB.errs.queue = null; hubRender(); } catch(e){} }, 4000);
 }
 async function liAct(i, action){
   const it = LI.data.items[i]; if(!it || LI.busy[it.match_key]) return;
@@ -4918,6 +4924,68 @@ async function dbSnow(){
   catch(e){ DB.msg = 'Could not start: ' + e.message; }
   dbRender();
 }
+
+/* ---------- Do Not Contact list (DNC_API) ----------
+   GET  /dnc-list -> {items:[{id, company, website_domain, email_domain, reason, note, added_by, added_at}]}
+   POST /dnc-save {action: add|update|remove, id, company, website_domain, email_domain, reason, note, by}
+   The server copies the active entries into Hub_Config (DNC_DOMAINS, DNC_NAMES). Outreach queue, auto-send, email finder, channel gate, enrichment and scoring skip every lead that matches a domain (website or email) or has exactly the same company name. */
+const DNC = { data:null, err:null, busy:false, msg:'', edit:null, loading:false };
+const DNC_REASONS = ['Current customer', 'Former customer', 'Current distributor', 'Former distributor', 'Other'];
+function dncMatch(L){
+  const list = DNC.data || []; if(!list.length || !L) return null;
+  const host = u => String(u || '').toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[\/?#\s]/)[0];
+  const ok = (h, d) => !!h && !!d && (h === d || h.endsWith('.' + d));
+  const flat = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const web = host((L.dossier && L.dossier.website) || L.website), em = String(L.contact_email || '').toLowerCase().split('@')[1] || '', nm = flat(L.company || L.name);
+  return list.find(x => [x.website_domain, x.email_domain].some(d => ok(web, d) || ok(em, d)) || (nm && flat(x.company) === nm)) || null;
+}
+function dncBanner(L){
+  if(!DNC.data && !DNC.loading && !DNC.err) dncLoad();
+  const m = dncMatch(L); if(!m) return '';
+  return '<div class="x-err" style="margin:10px 0"><b>Do not contact: ' + escH(m.reason || 'on the list') + '.</b> ' + escH(m.company || m.website_domain || m.email_domain) + (m.note ? ' (' + escH(m.note) + ')' : '') + '. The system will not email, enrich or score this lead. Do not send anything manually either. Change it in Settings, Pipeline flow, Channel gate.</div>';
+}
+async function dncLoad(){
+  if(DNC.loading) return; DNC.loading = true;
+  try { const d = await n8nGet('/dnc-list'); if(!d || !Array.isArray(d.items)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); DNC.data = d.items; DNC.err = null; } catch(e){ DNC.err = e; }
+  DNC.loading = false; dncRender();
+  try { if(HUB.lead && HUB.lead.lead && $x('lDossier') && dncMatch(HUB.lead.lead)) lDraw(); } catch(e){}
+}
+function dncRender(){
+  const box = document.getElementById('dncBox'); if(!box) return;
+  if(DNC.err && !DNC.data){ box.innerHTML = xErrBox('do-not-contact list', '/dnc-list', DNC.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="dncLoad()">Try again</button>'; return; }
+  if(!DNC.data){ box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:8px 2px">Loading…</div>'; return; }
+  const e = DNC.edit ? DNC.data.find(x => x.id === DNC.edit) : null, v = e || {}, inp = 'padding:7px 9px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;min-width:0';
+  const rows = DNC.data.map(x => '<tr><td><b>' + escH(x.company || '(no name)') + '</b></td><td style="font-size:12px">' + escH([x.website_domain, x.email_domain !== x.website_domain ? x.email_domain : ''].filter(Boolean).join(', ')) + '</td><td><span class="x-pill ' + (/^Current/.test(x.reason) ? 'red' : 'amber') + '">' + escH(x.reason || '') + '</span></td><td style="font-size:12px;color:var(--ink-soft)">' + escH(x.note || '') + '</td><td style="font-size:12px;color:var(--ink-soft)">' + escH(x.added_by || '') + (x.added_at ? '<br>' + escH(String(x.added_at).slice(0, 10)) : '') + '</td>' +
+    '<td class="r" style="white-space:nowrap"><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DNC.busy ? 'disabled ' : '') + 'onclick="dncEdit(\'' + escH(x.id) + '\')">Edit</button> <button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DNC.busy ? 'disabled ' : '') + 'onclick="dncRemove(\'' + escH(x.id) + '\')">Remove</button></td></tr>').join('');
+  box.innerHTML = '<div class="sf-h" style="margin-bottom:8px">Companies we must not email: current or former customers and distributors. A lead is skipped when its website or email domain matches, or its company name is exactly the same. Use the company website domain, not a public mailbox like gmail.com.</div>' +
+    (DNC.msg ? '<div class="x-note blue" style="margin-bottom:8px">' + escH(DNC.msg) + '</div>' : '') +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px">' +
+    '<input id="dncC" style="' + inp + ';flex:1 1 180px" placeholder="Company name" value="' + escH(v.company || '') + '">' +
+    '<input id="dncW" style="' + inp + ';flex:1 1 150px" placeholder="Website domain, e.g. example.com" value="' + escH(v.website_domain || '') + '">' +
+    '<input id="dncE" style="' + inp + ';flex:1 1 150px" placeholder="Email domain (if different)" value="' + escH(v.email_domain && v.email_domain !== v.website_domain ? v.email_domain : '') + '">' +
+    '<select id="dncR" style="' + inp + '">' + DNC_REASONS.map(r => '<option' + (v.reason === r ? ' selected' : '') + '>' + r + '</option>').join('') + '</select>' +
+    '<input id="dncN" style="' + inp + ';flex:2 1 220px" placeholder="Note (optional), e.g. stopped ordering in 2024" value="' + escH(v.note || '') + '">' +
+    '<button class="btn-primary" style="flex:none;width:auto;padding:8px 16px" ' + (DNC.busy ? 'disabled ' : '') + 'onclick="dncSave()">' + (e ? 'Save changes' : 'Add to list') + '</button>' + (e ? '<button class="btn-secondary" style="flex:none;width:auto;padding:8px 14px" onclick="dncEdit(null)">Cancel</button>' : '') + '</div>' +
+    (rows ? '<div class="x-panel" style="padding:0;overflow:auto"><table class="x-tbl"><thead><tr><th>Company</th><th>Domains</th><th>Reason</th><th>Note</th><th>Added</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:6px 2px">Nobody on the list yet.</div>');
+}
+function dncEdit(id){ DNC.edit = id || null; DNC.msg = ''; dncRender(); }
+async function dncSave(){
+  if(DNC.busy) return; const g = i => (document.getElementById(i) || {}).value || '';
+  const body = { action:DNC.edit ? 'update' : 'add', id:DNC.edit || undefined, company:g('dncC').trim(), website_domain:g('dncW').trim(), email_domain:g('dncE').trim(), reason:g('dncR'), note:g('dncN').trim(), by:(typeof getCurrentUser === 'function') ? getCurrentUser() : 'Dashboard' };
+  if(!body.company && !body.website_domain && !body.email_domain){ DNC.msg = 'Type a company name or a domain first.'; dncRender(); return; }
+  DNC.busy = true; DNC.msg = ''; dncRender();
+  try { await n8nPost('/dnc-save', body); DNC.msg = (DNC.edit ? 'Saved. ' : (body.company || body.website_domain) + ' added. ') + 'The change reaches the email queue, enrichment and scoring on their next run.'; DNC.edit = null; DNC.busy = false; await dncLoad(); return; }
+  catch(e){ DNC.msg = 'Could not save: ' + String(e.message).replace(/^[A-Z_]+: /, '') + ' Nothing changed.'; }
+  DNC.busy = false; dncRender();
+}
+async function dncRemove(id){
+  if(DNC.busy) return; const x = (DNC.data || []).find(r => r.id === id); if(!x) return;
+  if(!confirm('Remove ' + (x.company || x.website_domain) + ' from the Do Not Contact list?\n\nIt can be emailed again from the next run.')) return;
+  DNC.busy = true; DNC.msg = ''; dncRender();
+  try { await n8nPost('/dnc-save', { action:'remove', id }); DNC.msg = 'Removed.'; if(DNC.edit === id) DNC.edit = null; DNC.busy = false; await dncLoad(); return; }
+  catch(e){ DNC.msg = 'Could not remove: ' + e.message + '. Nothing changed.'; }
+  DNC.busy = false; dncRender();
+}
 function hubSafetyHTML(Q){
   const S = Q && Q.safety; if(!S) return '';
   const b = S.bounce || {}, pct = (b.sent_30d ? b.rate : 0) + '%', h = [];
@@ -4939,8 +5007,8 @@ async function hubBounce(i){
 function hubRender(){
   const Q = HUB.queue, S = HUB.sent, H = HUB.hist;
   $x('hubMode').innerHTML = hubSafetyHTML(Q) + ((Q && Q.test_mode) ? '<div class="x-note amber"><b>TEST MODE.</b> Emails can only be sent to your own office address' + ((Q.test_addresses || []).length ? ' (' + escH(Q.test_addresses.join(', ')) + ')' : '') + '. Sending to real leads is switched on later, after IT opens external sending.</div>' : '');
-  $x('hubCntQueue').textContent = Q ? '· ' + (Q.items || []).length : ''; $x('hubCntSent').textContent = S ? '· ' + ((S.rows || []).length) : ''; $x('hubCntHist').textContent = H ? '· ' + ((H.leads || []).length) : '';
-  const nc = document.getElementById('navHubCnt'); if(nc){ const n = Q ? (Q.items || []).filter(i => !i.below_min).length : 0; nc.textContent = n; nc.style.display = n ? '' : 'none'; }
+  $x('hubCntQueue').textContent = Q ? '· ' + (Q.page ? Q.total_items : (Q.items || []).length + (Q.total_items > (Q.items || []).length ? ' of ' + Q.total_items : '')) : ''; $x('hubCntQueue').title = (Q && !Q.page && Q.total_items > (Q.items || []).length) ? ('Only the ' + (Q.items || []).length + ' highest-Fit leads are listed. ' + (Q.total_items - (Q.items || []).length) + ' lower-Fit leads are cut by the list limit (HUB_QUEUE_LIMIT).') : ''; $x('hubCntSent').textContent = S ? '· ' + ((S.rows || []).length) : ''; $x('hubCntHist').textContent = H ? '· ' + ((H.leads || []).length) : '';
+  const nc = document.getElementById('navHubCnt'); if(nc){ const n = Q ? (Q.page ? Q.page.ready_count : (Q.items || []).filter(i => !i.below_min).length) : 0; nc.textContent = n; nc.style.display = n ? '' : 'none'; }
   hubDrawQueue(); hubDrawSent(); hubDrawHist();
 }
 const xHref = u => { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : (u ? 'https://' + u : ''); };
@@ -4968,16 +5036,89 @@ const HB = it => (it && String(it.brand).toUpperCase() === 'PRO') ? 'PRO' : 'ORI
 const CH_COL = { distributor:['#1F5C4A','#E6EFDC'], salon:['#BE185D','#FCE7F3'], oem:['#C2410C','#FFEDD5'], 'oem/odm':['#C2410C','#FFEDD5'], amenities:['#0E7490','#CFFAFE'], retail:['#6D28D9','#EDE9FE'], 'e-commerce':['#A21CAF','#FAE8FF'], ecommerce:['#A21CAF','#FAE8FF'], 'corporate gifting':['#A16207','#FEF3C7'] };
 function chChip(c){ c = xClean(c); if(!c) return ''; const k = c.toLowerCase(), col = CH_COL[k] || ['#475569','#EEF2E6']; return '<span class="hch" style="color:' + col[0] + ';background:' + col[1] + '">' + escH(c) + '</span>'; }
 function brChip(b){ return b === 'PRO' ? '<span class="hb p">O\'right PRO</span>' : '<span class="hb o">O\'right</span>'; }
-function hubQF(){ return HUB.f || (HUB.f = { ch:'', co:'', type:'', ct:'', min:'', batch:'', q:'', sort:'fit', brand:(lsGet('oright_hub_brand') || '') }); }
-function hubBrand(b){ hubQF().brand = b; lsSet('oright_hub_brand', b || null); hubDrawQueue(); }
+function hubQF(){ return HUB.f || (HUB.f = { ch:'', co:'', type:'', ct:'', min:'', batch:'', q:'', sort:'fit', brand:(lsGet('oright_hub_brand') || ''), state:'' }); }
+HUB.qp = HUB.qp || { off:0, lim:Number(lsGet('oright_hub_pagesize')) || 100 };
+/* ---------- lead states: Hold (grey) · Snoozed (blue, contact again on a date) · Declined (struck through). History is always kept. ---------- */
+const ST_LABEL = { hold:'On hold', snoozed:'Contact again', declined:'Declined' };
+function noteLine(n){ if(!n || !n.text) return ''; const ic = n.kind === 'lost' ? 'Declined: ' : ''; return '<div class="lnote" title="' + escH(n.text) + '">' + ic + escH(n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text) + '</div>'; }
+function stPill(q){ if(!q.parked) return ''; if(q.state === 'snoozed') return '<span class="x-pill snz">Contact again ' + escH(q.state_until || '') + '</span>'; if(q.state === 'declined') return '<span class="x-pill dcl">Declined</span>'; return '<span class="x-pill hld">On hold</span>'; }
+const addMonthsISO = n => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toLocaleDateString('en-CA'); };
+function qHoldOpen(i){
+  const q = HUB.queue.items[i]; if(!q) return; const old = document.getElementById('xFM'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'xFM'; d.style.cssText = 'position:fixed;inset:0;background:rgba(15,25,20,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const inp = 'width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;box-sizing:border-box';
+  const qb = n => '<button type="button" class="x-btn" data-m="' + n + '" style="padding:5px 10px">' + (n === 12 ? '1 year' : n + ' months') + '</button>';
+  d.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 20px;width:min(480px,100%);max-height:90vh;overflow:auto"><h3 style="margin:0 0 4px;font-size:16px">Put ' + escH(q.name || 'lead') + ' on hold</h3>' +
+    '<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:8px">The lead leaves the active list, no email can go out, and all history and notes stay. Nothing is deleted.</div>' +
+    '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">What is the situation?</label>' +
+    '<select id="hdMode" style="' + inp + '"><option value="hold">Just hold it (no date)</option><option value="snooze">Not now, contact again later (turns blue, comes back by itself)</option><option value="decline">They said no (declined)</option></select>' +
+    '<div id="hdDateBox" style="display:none"><label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">Contact again on</label><input id="hdDate" type="date" style="' + inp + '"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + [1, 3, 6, 12].map(qb).join('') + '</div></div>' +
+    '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">Note (shown on the list)</label><textarea id="hdNote" rows="3" style="' + inp + '" placeholder="e.g. Simon said not now, no warehouse in Europe yet"></textarea>' +
+    '<div id="hdErr" style="color:var(--red);font-size:12px;margin-top:8px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="x-btn" id="hdC">Cancel</button><button class="x-btn p" id="hdS">Save</button></div></div>';
+  document.body.appendChild(d);
+  const mode = d.querySelector('#hdMode'), box = d.querySelector('#hdDateBox'), dt = d.querySelector('#hdDate');
+  mode.onchange = () => { box.style.display = mode.value === 'snooze' ? '' : 'none'; };
+  d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { dt.value = addMonthsISO(+b.getAttribute('data-m')); });
+  d.querySelector('#hdC').onclick = () => d.remove();
+  d.querySelector('#hdS').onclick = async () => {
+    const m = mode.value, note = d.querySelector('#hdNote').value.trim(), b = d.querySelector('#hdS'), er = d.querySelector('#hdErr');
+    if(m === 'snooze' && !dt.value){ er.textContent = 'Pick a date, or press 1 / 3 / 6 months or 1 year.'; return; }
+    if(m === 'snooze' && dt.value <= new Date().toLocaleDateString('en-CA')){ er.textContent = 'The date must be in the future.'; return; }
+    b.disabled = true;
+    try {
+      if(m === 'snooze') await n8nPost('/hub-event', { match_key:q.match_key, type:'nurture', data:{ revisit_date:dt.value, note: note || 'Asked to be contacted later' } });
+      else if(m === 'decline') await n8nPost('/hub-event', { match_key:q.match_key, type:'lost', data:{ reason:'Other', lost_at_stage:'Contacted', note } });
+      else await n8nPost('/hub-event', { match_key:q.match_key, type:'hold', data:{ note } });
+      d.remove(); showToast(m === 'snooze' ? 'Snoozed until ' + dt.value : m === 'decline' ? 'Marked as declined' : 'Lead on hold'); hubQueueFetch(0, true);
+    } catch(e){ er.textContent = e.message; b.disabled = false; }
+  };
+}
+async function qResume(i){
+  const q = HUB.queue.items[i]; if(!q) return;
+  try { await n8nPost('/hub-event', { match_key:q.match_key, type:'resume', data:{ to_stage:'' } }); showToast('Back in the active list'); hubQueueFetch(0, true); } catch(e){ showToast('Could not resume: ' + e.message); }
+}
+/* The server filters, sorts and cuts the queue into pages (Hub_Read_API Build_Queue v5), so the browser never holds the whole queue. */
+function hubQueueUrl(){
+  const F = hubQF(), p = [];
+  const add = (k, v) => { if(v !== '' && v != null) p.push(k + '=' + encodeURIComponent(v)); };
+  add('limit', HUB.qp.lim); add('offset', HUB.qp.off); add('brand', F.brand); add('channel', F.ch); add('country', F.co); add('batch', F.batch); add('type', F.type); add('ct', F.ct); add('min', F.min); add('q', F.q); add('sort', F.sort); add('state', F.state);
+  return '/hub-queue?' + p.join('&');
+}
+let _hqT = null, _hqSeq = 0;
+function hubQueueCounts(){
+  const Q = HUB.queue; if(!Q) return;
+  const c = $x('hubCntQueue'); if(c) c.textContent = '· ' + (Q.page ? Q.total_items : (Q.items || []).length);
+  const nc = document.getElementById('navHubCnt'); if(nc){ const n = Q.page ? Q.page.ready_count : (Q.items || []).filter(i => !i.below_min).length; nc.textContent = n; nc.style.display = n ? '' : 'none'; }
+}
+function hubQueueFetch(delay, full){
+  clearTimeout(_hqT);
+  const seq = ++_hqSeq, c = $x('qfCount'); if(c) c.textContent = 'Loading…';
+  _hqT = setTimeout(async () => {
+    try { const d = await n8nGet(hubQueueUrl()); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
+    catch(e){ if(seq !== _hqSeq) return; HUB.errs.queue = { e, ep:'/hub-queue', label:'the queue' }; full = true; }
+    if(full) hubRender(); else { hubQueueCounts(); hubQueueRows(); }
+  }, delay || 0);
+}
+function hubPager(){
+  const el = $x('qPager'), P = HUB.queue && HUB.queue.page; if(!el) return; if(!P){ el.innerHTML = ''; return; }
+  const a = P.total_filtered ? P.offset + 1 : 0, b = Math.min(P.offset + P.limit, P.total_filtered), none = 'padding:6px 12px';
+  el.innerHTML = '<div style="display:flex;gap:10px;align-items:center;justify-content:center;padding:12px;font-size:12.5px;flex-wrap:wrap">' +
+    '<button class="x-btn" style="' + none + '"' + (P.offset <= 0 ? ' disabled' : '') + ' onclick="hubPage(-1)">&larr; Previous</button>' +
+    '<span><b>' + a + '–' + b + '</b> of ' + P.total_filtered + ' leads' + (P.total_filtered !== HUB.queue.total_items ? ' (' + HUB.queue.total_items + ' in the whole queue)' : '') + '</span>' +
+    '<button class="x-btn" style="' + none + '"' + (b >= P.total_filtered ? ' disabled' : '') + ' onclick="hubPage(1)">Next &rarr;</button>' +
+    '<select onchange="hubPageSize(this.value)" style="padding:6px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:12.5px">' + [50, 100, 200, 500].map(n => '<option value="' + n + '"' + (n === P.limit ? ' selected' : '') + '>' + n + ' per page</option>').join('') + '</select></div>';
+}
+function hubPage(d){ const P = HUB.queue && HUB.queue.page; if(!P) return; HUB.qp.off = Math.max(0, P.offset + d * P.limit); hubQueueFetch(0, false); }
+function hubPageSize(v){ HUB.qp.lim = Number(v) || 100; HUB.qp.off = 0; lsSet('oright_hub_pagesize', String(HUB.qp.lim)); hubQueueFetch(0, false); }
+function hubBrand(b){ hubQF().brand = b; lsSet('oright_hub_brand', b || null); HUB.qp.off = 0; hubQueueFetch(0, true); }
 function hubDrawQueue(){
   const el = $x('hubQueue'); if(HUB.errs.queue){ el.innerHTML = xErrBox('the queue', HUB.errs.queue.ep, HUB.errs.queue.e); return; }
   const items = (HUB.queue && HUB.queue.items) || [];
-  if(!items.length){ el.innerHTML = '<div class="x-panel"><div class="x-empty"><b>No leads to write to right now.</b><br>A lead appears here when it is verified, has a usable contact email, and has not been emailed yet (or a follow-up is due).</div></div>'; return; }
-  const F = hubQF(), uniq = k => Array.from(new Set(items.map(q => xClean(q[k])).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  if(!items.length && !(HUB.queue && HUB.queue.page && HUB.queue.total_items)){ el.innerHTML = '<div class="x-panel"><div class="x-empty"><b>No leads to write to right now.</b><br>A lead appears here when it is verified, has a usable contact email, and has not been emailed yet (or a follow-up is due).</div></div>'; return; }
+  const PGF = HUB.queue && HUB.queue.page && HUB.queue.page.facets, F = hubQF(), uniq = k => PGF ? (PGF[k] || []) : Array.from(new Set(items.map(q => xClean(q[k])).filter(Boolean))).sort((a, b) => a.localeCompare(b));
   const opts = (arr, cur, all) => '<option value="">' + all + '</option>' + arr.map(v => '<option' + (v === cur ? ' selected' : '') + '>' + escH(v) + '</option>').join('');
   const sel = 'padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;font:inherit;font-size:12.5px';
-  const nB = { ALL: items.length, ORIGHT: items.filter(q => HB(q) === 'ORIGHT').length, PRO: items.filter(q => HB(q) === 'PRO').length };
+  const nB = PGF ? PGF.brand : { ALL: items.length, ORIGHT: items.filter(q => HB(q) === 'ORIGHT').length, PRO: items.filter(q => HB(q) === 'PRO').length };
   const bTab = (v, cls, label, n) => '<button class="' + cls + (F.brand === v ? ' on' : '') + '" onclick="hubBrand(\'' + v + '\')">' + (cls === 'o' || cls === 'p' ? '<span class="dot ' + cls + '"></span>' : '') + label + '<span class="n">' + n + '</span></button>';
   el.innerHTML = '<div class="bseg">' + bTab('', '', 'All brands', nB.ALL) + bTab('ORIGHT', 'o', 'O\'right', nB.ORIGHT) + bTab('PRO', 'p', 'O\'right PRO', nB.PRO) + '</div>' +
     '<div class="x-note blue" style="margin-bottom:10px">Every verified lead with a usable email is here, best fit first. Faded rows are below your Fit threshold: still writable, just lower priority. Colour stripe = brand, coloured tag = channel.</div>' +
@@ -4990,31 +5131,34 @@ function hubDrawQueue(){
     '<select id="qfct" onchange="hubQFSet(\'ct\',this.value)" style="' + sel + '"><option value="">Named + company inbox</option><option value="named"' + (F.ct === 'named' ? ' selected' : '') + '>Named people only</option><option value="generic"' + (F.ct === 'generic' ? ' selected' : '') + '>Company inbox only</option></select>' +
     '<input id="qfmin" type="number" min="0" max="100" placeholder="Min fit" value="' + escH(F.min) + '" oninput="hubQFSet(\'min\',this.value)" style="' + sel + ';width:84px">' +
     '<select id="qfsort" onchange="hubQFSet(\'sort\',this.value)" style="' + sel + '"><option value="fit">Sort: fit, high first</option><option value="esg"' + (F.sort === 'esg' ? ' selected' : '') + '>Sort: ESG, high first</option><option value="name"' + (F.sort === 'name' ? ' selected' : '') + '>Sort: company A to Z</option><option value="follow"' + (F.sort === 'follow' ? ' selected' : '') + '>Sort: follow-ups first</option></select>' +
+    '<select id="qfstate" onchange="hubQFSet(\'state\',this.value)" style="' + sel + '"><option value="">Active + parked (bottom)</option><option value="active"' + (F.state === 'active' ? ' selected' : '') + '>Active only</option><option value="snoozed"' + (F.state === 'snoozed' ? ' selected' : '') + '>Contact again (blue)</option><option value="hold"' + (F.state === 'hold' ? ' selected' : '') + '>On hold (grey)</option><option value="declined"' + (F.state === 'declined' ? ' selected' : '') + '>Declined</option></select>' +
     '<button class="x-btn" onclick="hubQFReset()">Reset</button><span id="qfCount" style="margin-left:auto;color:var(--ink-faint);font-size:12px"></span></div>' +
-    '<div class="x-panel"><table class="x-tbl qtbl"><thead><tr><th>Company</th><th>Contact</th><th>Email</th><th>Type</th><th class="r">Fit</th><th class="r">ESG</th><th></th></tr></thead><tbody id="qBody"></tbody></table></div><div class="qhid" id="qHid"></div>';
+    '<div class="x-panel"><table class="x-tbl qtbl"><thead><tr><th>Company</th><th>Contact</th><th>Email</th><th>Type</th><th class="r">Fit</th><th class="r">ESG</th><th></th></tr></thead><tbody id="qBody"></tbody></table><div id="qPager"></div></div><div class="qhid" id="qHid"></div>';
   hubQueueRows();
 }
-function hubQFSet(k, v){ hubQF()[k] = v; hubQueueRows(); }
-function hubQFReset(){ HUB.f = null; hubDrawQueue(); }
+function hubQFSet(k, v){ hubQF()[k] = v; HUB.qp.off = 0; hubQueueFetch((k === 'q' || k === 'min') ? 700 : 0, false); }
+function hubQFReset(){ HUB.f = null; HUB.qp.off = 0; hubQueueFetch(0, true); }
 function hubQueueRows(){
   const items = (HUB.queue && HUB.queue.items) || [], F = hubQF(), body = $x('qBody'); if(!body) return;
   const min = F.min === '' ? null : Number(F.min), q = F.q.toLowerCase();
+  const PG = HUB.queue && HUB.queue.page;
   let rows = []; items.forEach((it, i) => {
-    if(F.brand && HB(it) !== F.brand) return; if(F.ch && it.channel !== F.ch) return; if(F.co && it.country !== F.co) return; if(F.batch && it.batch !== F.batch) return;
+    if(!PG){ if(F.brand && HB(it) !== F.brand) return; if(F.ch && it.channel !== F.ch) return; if(F.co && it.country !== F.co) return; if(F.batch && it.batch !== F.batch) return;
     if(F.type === 'first' && it.email_no > 1) return; if(F.type === 'follow' && !(it.email_no > 1)) return;
-    if(min != null && !(it.fit != null && it.fit >= min)) return; if(q && !(it.name || '').toLowerCase().includes(q)) return;
+    if(min != null && !(it.fit != null && it.fit >= min)) return; if(q && !(it.name || '').toLowerCase().includes(q)) return; }
     let list = (it.contacts && it.contacts.length) ? it.contacts : (it.contact && it.contact.email ? [it.contact] : []);
     if(F.ct === 'named') list = list.filter(c => c.name); if(F.ct === 'generic') list = list.filter(c => !c.name);
+    if(!list.length && it.parked) list = [{}];
     if(list.length) rows.push({ it, i, list });
   });
   const num = v => v == null ? -1 : Number(v);
-  if(F.sort === 'esg') rows.sort((a, b) => num(b.it.esg) - num(a.it.esg) || num(b.it.fit) - num(a.it.fit));
+  if(PG){} else if(F.sort === 'esg') rows.sort((a, b) => num(b.it.esg) - num(a.it.esg) || num(b.it.fit) - num(a.it.fit));
   else if(F.sort === 'name') rows.sort((a, b) => (a.it.name || '').localeCompare(b.it.name || ''));
   else if(F.sort === 'follow') rows.sort((a, b) => ((b.it.email_no > 1) - (a.it.email_no > 1)) || num(b.it.fit) - num(a.it.fit));
   else rows.sort((a, b) => num(b.it.fit) - num(a.it.fit) || (a.it.name || '').localeCompare(b.it.name || ''));
   const pill = (v, hi, mid) => '<span class="x-pill ' + (v == null ? 'grey' : v >= hi ? 'green' : v >= mid ? 'blue' : 'amber') + '">' + escH(v == null ? '–' : Math.round(v)) + '</span>';
   const flat = []; rows.forEach(r => r.list.forEach((c, j) => flat.push({ q: r.it, i: r.i, c, first: j === 0 })));
-  $x('qfCount').textContent = 'Showing ' + rows.length + ' of ' + items.length + ' leads · ' + flat.length + ' contacts';
+  $x('qfCount').textContent = PG ? 'Page shows ' + rows.length + ' leads · ' + flat.length + ' contacts' : 'Showing ' + rows.length + ' of ' + items.length + ' leads · ' + flat.length + ' contacts'; hubPager();
   const Hd = (HUB.queue && HUB.queue.hidden) || null, hp = [];
   if(Hd){ if(Hd.not_verified) hp.push(Hd.not_verified + ' in Review / rejected / parked (not verified, so not emailed)'); if(Hd.no_contact) hp.push(Hd.no_contact + ' verified without a usable contact email'); if(Hd.waiting) hp.push(Hd.waiting + ' waiting for the follow-up date'); if(Hd.closed) hp.push(Hd.closed + ' already replied or closed'); if(Hd.busy) hp.push(Hd.busy + ' being sent now'); }
   const hb = $x('qHid'); if(hb) hb.innerHTML = hp.length ? 'Not in this list: ' + hp.map(escH).join(' · ') + '.' : '';
@@ -5023,7 +5167,7 @@ function hubQueueRows(){
     const q = r.q, c = r.c, low = !!q.below_min;
     let div = ''; if(r.first && low && !seenLow && ix > 0 && F.sort === 'fit' && FM) div = '<tr class="qdiv"><td colspan="7">Below Fit ' + FM + ' · lower priority. Still ready to write if it makes sense.</td></tr>';
     if(r.first && low) seenLow = true;
-    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + '</div><div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r" style="width:110px;overflow-wrap:normal;word-break:normal;white-space:nowrap"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><button class="x-btn p" style="padding:5px 12px;min-width:64px">Write</button>' + (r.first ? '<span onclick="event.stopPropagation()" style="display:flex;gap:12px;font-size:11.5px;white-space:nowrap"><a href="#" style="color:var(--ink-soft);text-decoration:none" title="Edit this lead" onclick="qLeadEdit(' + r.i + ');return false">Edit</a><a href="#" style="color:var(--red);text-decoration:none" title="Remove this lead from outreach" onclick="qLeadDelete(' + r.i + ');return false">Delete</a></span>' : '') + '</div></td></tr>';
+    return div + '<tr class="row br-' + (HB(q) === 'PRO' ? 'p' : 'o') + (low ? ' lowfit' : '') + (q.parked ? ' st-' + q.state : '') + '" title="' + (low ? 'Below the Fit threshold (' + FM + ')' : '') + '" data-e="' + escH(c.email || '') + '" data-i="' + r.i + '" onclick="' + (q.parked ? 'lOpen(HUB.queue.items[+this.getAttribute(\'data-i\')].match_key)' : 'dOpen(+this.getAttribute(\'data-i\'), this.getAttribute(\'data-e\'))') + '" style="' + (r.first ? '' : 'border-top:0') + '"><td>' + (r.first ? '<b>' + escH(q.name) + nmEN(q.name, q.match_key) + '</b><div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">' + brChip(HB(q)) + chChip(q.channel) + stPill(q) + '</div>' + noteLine(q.last_note) + '<div style="color:var(--ink-faint);font-size:12px;margin-top:3px">' + escH(q.country || '') + (q.lead && q.lead.employees ? (q.country ? ' · ' : '') + escH(q.lead.employees) + ' staff' : '') + '</div>' : '<span style="color:var(--ink-faint);font-size:12px">↳ same company</span>') + '</td><td>' + (c.name ? escH(c.name) + (c.title ? '<div style="color:var(--ink-faint);font-size:12px">' + escH(c.title) + '</div>' : '') : '<span style="color:var(--ink-faint)">' + (c.kind === 'Personal' ? 'Personal mailbox · role unknown' : 'Company address') + '</span>') + '</td><td>' + escH(c.email || '') + (c.dom === 'mismatch' ? '<div><span class="x-pill red">DIFFERENT DOMAIN (site: ' + escH(String(c.site || '?').slice(0, 40)) + ')</span></div>' : '') + (c.role ? '<div><span class="x-pill amber">Not a buying mailbox</span></div>' : '') + (c.email_status === 'Unapproved' ? '<div><span class="x-pill amber">Not approved yet</span></div>' : '') + '</td><td>' + ((c.email_no || q.email_no) > 1 ? '<span class="x-pill amber">Follow-up ' + ((c.email_no || q.email_no) - 1) + '</span>' + (leadOwner(q.match_key) ? '<div><span class="x-pill ' + (leadOwner(q.match_key) === getCurrentUser() ? 'green' : 'grey') + '">' + escH(senderShow(leadOwner(q.match_key))) + '</span></div>' : '') : '<span class="x-pill green">First</span>') + '</td><td class="r">' + (r.first ? pill(q.fit, 85, 70) : '') + '</td><td class="r">' + (r.first ? '<span class="x-pill ' + ((q.esg == null) ? 'grey' : q.esg >= 70 ? 'green' : q.esg >= 40 ? 'amber' : 'red') + '">' + escH(q.esg == null ? '–' : Math.round(q.esg)) + '</span>' : '') + '</td><td class="r" style="width:110px;overflow-wrap:normal;word-break:normal;white-space:nowrap"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">' + (q.parked ? '' : '<button class="x-btn p" style="padding:5px 12px;min-width:64px">Write</button>') + (r.first && q.parked ? '<span onclick="event.stopPropagation()" style="display:flex;gap:12px;font-size:11.5px;white-space:nowrap"><a href="#" style="color:var(--brand);font-weight:700;text-decoration:none" onclick="qResume(' + r.i + ');return false">' + (q.state === 'snoozed' ? 'Resume now' : 'Resume') + '</a></span>' : '') + (r.first && !q.parked ? '<span onclick="event.stopPropagation()" style="display:flex;gap:12px;font-size:11.5px;white-space:nowrap"><a href="#" style="color:var(--ink-soft);text-decoration:none" title="Edit this lead" onclick="qLeadEdit(' + r.i + ');return false">Edit</a><a href="#" style="color:var(--ink-soft);text-decoration:none" title="Hold, snooze or mark as declined. History stays." onclick="qHoldOpen(' + r.i + ');return false">Hold</a></span>' : '') + '</div></td></tr>';
   }).join('') : '<tr><td colspan="7" class="x-empty">No lead matches these filters. Press Reset.</td></tr>';
 }
 HUB.sf = HUB.sf || { sender:'', from:'', to:'', q:'' };
@@ -5089,7 +5233,8 @@ function hubHistRows(){
   const rows = L.map((l, i) => ({ l, i })).filter(x => (!f || x.l.stage === f) && (!sg || x.l.signal === sg) && (!q || ((x.l.company || '') + ' ' + (x.l.contact_name || '')).toLowerCase().includes(q)));
   b.innerHTML = rows.length ? rows.map(x => {
     const l = x.l, S = SIGNAL[l.signal] || ['grey', '—'], d = l.days_since_sent;
-    return '<tr class="row" data-k="' + x.i + '" onclick="lOpen(HUB.hist.leads[+this.getAttribute(\'data-k\')].match_key)"><td><span class="x-pill ' + S[0] + '">' + S[1] + '</span></td><td><b>' + escH(l.company) + nmEN(l.company, l.match_key) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(l.contact_name || '') + (l.contact_title ? ', ' + escH(l.contact_title) : '') + '</div></td><td>' + escH(l.country) + ' · ' + escH(l.channel) + '</td><td class="r">' + escH(l.emails == null ? '' : l.emails) + '</td><td>' + (l.clicks ? '<b>' + l.clicks + '</b> ' + (xClickChips(l.click_links) || '') + (l.last_click_at ? '<div style="color:var(--ink-faint);font-size:11.5px">last ' + xDate(l.last_click_at, true) + '</div>' : '') : '<span style="color:var(--ink-faint)">0</span>') + '</td><td>' + xDate(l.last_at) + (d != null ? '<div style="color:var(--ink-faint);font-size:11.5px">' + (d === 0 ? 'sent today' : d + ' d since last email') + '</div>' : '') + '</td><td style="max-width:230px;font-size:12.5px">' + escH(l.signal_why || '') + '</td><td><span class="x-pill ' + stageColor(l.stage) + '">' + escH(l.stage || '—') + '</span></td></tr>';
+    const hs = l.stage === 'Hold' ? 'hold' : l.stage === 'Lost' ? 'declined' : (l.stage === 'Nurture' && l.next_step_due) ? 'snoozed' : '';
+    return '<tr class="row' + (hs ? ' st-' + hs : '') + '" data-k="' + x.i + '" onclick="lOpen(HUB.hist.leads[+this.getAttribute(\'data-k\')].match_key)"><td><span class="x-pill ' + S[0] + '">' + S[1] + '</span></td><td><b>' + escH(l.company) + nmEN(l.company, l.match_key) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(l.contact_name || '') + (l.contact_title ? ', ' + escH(l.contact_title) : '') + '</div>' + noteLine(l.last_note) + '</td><td>' + escH(l.country) + ' · ' + escH(l.channel) + '</td><td class="r">' + escH(l.emails == null ? '' : l.emails) + '</td><td>' + (l.clicks ? '<b>' + l.clicks + '</b> ' + (xClickChips(l.click_links) || '') + (l.last_click_at ? '<div style="color:var(--ink-faint);font-size:11.5px">last ' + xDate(l.last_click_at, true) + '</div>' : '') : '<span style="color:var(--ink-faint)">0</span>') + '</td><td>' + xDate(l.last_at) + (d != null ? '<div style="color:var(--ink-faint);font-size:11.5px">' + (d === 0 ? 'sent today' : d + ' d since last email') + '</div>' : '') + '</td><td style="max-width:230px;font-size:12.5px">' + escH(l.signal_why || '') + '</td><td>' + (hs === 'snoozed' ? '<span class="x-pill snz">Contact again ' + escH(String(l.next_step_due).slice(0, 10)) + '</span>' : hs === 'declined' ? '<span class="x-pill dcl">Declined</span>' : hs === 'hold' ? '<span class="x-pill hld">On hold</span>' : '<span class="x-pill ' + stageColor(l.stage) + '">' + escH(l.stage || '—') + '</span>') + '</td></tr>';
   }).join('') : '<tr><td colspan="8" class="x-empty">' + (L.length ? 'No lead matches this filter.' : '<b>No outreach history yet.</b><br>Every lead you email appears here with its full timeline.') + '</td></tr>';
 }
 
@@ -5480,7 +5625,7 @@ function lDraw(){
   $x('lTitle').textContent = (L.company || L.name || HUB.leadKey) + (isNL(L.company || L.name) && _enIdx.m[HUB.leadKey] ? '  ·  ' + _enIdx.m[HUB.leadKey] : ''); $x('lSub').textContent = [L.country, L.channel, L.contact_name, L.contact_title, L.contact_email].filter(Boolean).join(' · ');
   $x('lSummary').innerHTML = xSummaryHTML(ev, L); lChannelsLoad();
   $x('lPills').innerHTML = (L.stage ? '<span class="x-pill ' + stageColor(L.stage) + '">' + escH(L.stage) + '</span>' : (L.status ? '' : '<span class="x-pill grey">Not contacted yet</span>')) + (L.status ? '<span class="x-pill ' + statusColor(L.status) + '">' + escH(L.status) + '</span>' : '');
-  $x('lDossier').innerHTML = L.dossier ? '<label class="f" style="margin-top:16px">Company</label>' + xDossier(L.dossier) : '';
+  $x('lDossier').innerHTML = dncBanner(L) + '<div class="x-scores" style="margin-top:14px">' + scoreTile('Fit', L.fit, FIT_BANDS) + scoreTile('ESG', L.esg, ESG_BANDS) + '</div>' + (L.dossier ? '<label class="f" style="margin-top:16px">Company</label>' + xDossier(L.dossier) : '');
   const ck = Number(L.clicks) || 0; $x('lSignals').innerHTML = ck ? '<div class="x-note ' + (ck >= 2 ? 'amber' : 'blue') + '" style="margin-top:10px">' + (ck >= 2 ? '' : '') + '<b>Clicked ' + ck + ' time' + (ck === 1 ? '' : 's') + '</b>' + (L.last_click_at ? ', last on ' + xDate(L.last_click_at) : '') + '. This lead is opening the links in your signature.<div style="margin-top:4px">' + xClickChips(L.click_links) + '</div></div>' : '';
   $x('lFollowBtn').style.display = ((xRoundsOf(ev) || L.emails_sent || 0) > 0 && !['Replied', 'Meeting', 'Sample', 'Quotation', 'Won', 'Lost'].includes(L.stage) && L.status !== 'Replied' && L.status !== 'Bounced' && (xRoundsOf(ev) || L.emails_sent || 0) < 7) ? '' : 'none';
   const dd = xDays(L.stage_since); $x('lNext').innerHTML = (dd != null ? 'In this stage for <b>' + dd + ' day' + (dd === 1 ? '' : 's') + '</b>. ' : '') + (L.next_step ? 'Next step: <b>' + escH(L.next_step) + '</b>' + (L.next_step_due ? ' by ' + xDate(L.next_step_due, true) : '') : '<span style="color:var(--amber)">No next step set.</span>');
@@ -6483,6 +6628,8 @@ async function setRevert(id){ if(!confirm('Undo this change? The old value is pu
 const FLOW_LABEL = { AUTO_FIT_MIN:'Auto-send starts at Fit', AUTO_FIT_MAX:'Auto-send stops at Fit (above this = manual review)', FIT_MIN:'Minimum Fit to be sent at all' };
 const FLOW_KEYS = {
   gate:['AUTO_SWITCH','HOLD_UNCLEAR'],
+  ready:['OUTREACH_WATERFALL','ANYMAIL_MIN_FIT'],
+  progate:['PRO_EVIDENCE_MAX_YEARS','PRO_ACCEPT_NON_EXCLUSIVE','PRO_ACCEPT_UNDATED','PRO_VERIFY_EXTRA_RULES'],
   score:['MAX_LEADS_PER_RUN'],
   fit:['FIT_MIN'],
   write:['TARGET_MIN','TARGET_MAX','EMAIL_SUBJECT_MODE','REQUIRE_BRAND'],
@@ -6509,6 +6656,7 @@ function flowBlocklist(){
   if(has('BLOCK_BRANDS')) h += flowBlk('BLOCK_BRANDS', 'Brands we do not email', 'e.g. Lush, L\'Occitane. Matches the lead\'s name, brand or website, whole words only', false);
   else h += '<div class="x-note amber">Brand blocker is not active on the server yet (BLOCK_BRANDS missing in Hub_Settings).</div>';
   if(has('BLOCK_BUSINESS_TYPES')) h += flowBlk('BLOCK_BUSINESS_TYPES', 'Business types that are not our business', 'e.g. Supermarket, Pharmacy. Matches the lead\'s channel and name. Remove a type when it becomes our business', false);
+  h += '<div class="fl-h">Do not contact: customers and distributors</div><div id="dncBox"></div>'; setTimeout(() => { if(DNC.data || DNC.err) dncRender(); else dncLoad(); dncLoad(); }, 0);
   return h;
 }
 function flowFitBand(){
@@ -6544,7 +6692,7 @@ function setTabFlow(){
   const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
   const dash = S.filter(r => r.group === 'dash').map(r => r.k);
   let h = setWarnHtml() + '<div class="x-note blue">A lead goes through these steps in this order. Open a step to change its rules.</div>';
-  h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
+  h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">O\'right PRO distributor check (who counts as a real distributor)</div><div class="sf-h" style="margin-bottom:6px">The checker runs every 30 minutes on PRO candidates. These rules apply from its next run. It always needs a quote and a source link; the rules below only change how strict it is.</div>' + flowRows(FLOW_KEYS.progate) + '<div class="fl-h">Ready to send: waterfall and Anymail threshold</div><div class="sf-h" style="margin-bottom:6px">The free contact finder runs for every lead, with or without a website. Paid Anymail runs only for leads at or above the Fit score below. With the waterfall ON, a lead only appears in the Outreach Hub as a first email after each step has finished, so a better email cannot be found after we already wrote.</div>' + flowRows(FLOW_KEYS.ready) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
   h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
   h += flowStep(3, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
   h += flowStep(4, 'Email', 'Length, language, follow-ups and prompts now live in the Email tab', '<div class="sf-act"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email</button></div>', false);
