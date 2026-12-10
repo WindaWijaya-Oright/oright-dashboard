@@ -4162,7 +4162,8 @@ function lBack(){ if(!recMayClose()) return; $x('xForm').classList.remove('on');
 async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading…';
   const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
-  await Promise.all([job('queue', hubQueueUrl(), 'the queue'), job('sent', '/hub-sent', 'sent emails'), job('hist', '/hub-history', 'the history')]);
+  const fr = u => force ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'fresh=1' : u;   // after our own change, skip the 90 s server cache
+  await Promise.all([job('queue', fr(hubQueueUrl()), 'the queue'), job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
   hubRender(); fuShow(HUB.tab || 'queue');
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
   $x('hubUpdated').innerHTML = bad ? '<span class="d" style="background:var(--amber)"></span> ' + (3 - bad) + ' of 3 sections loaded' : '<span class="d"></span> Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
