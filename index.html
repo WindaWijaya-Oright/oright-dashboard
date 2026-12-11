@@ -2185,11 +2185,18 @@ function logEditTl(idx){
     showToast('Date saved'); lOpen(HUB.leadKey); hubLoad(true);
   });
 }
-async function n8nGet(path){
-  const res = await fetch(N8N_BASE + path, { cache:'no-store' });
-  let data = null; try { data = await res.json(); } catch(e){}
-  if(!res.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
-  return data || {};
+async function n8nGet(path, opt){
+  const tries = (opt && opt.tries) || 1, ms = (opt && opt.ms) || 90000; let last;
+  for(let a = 0; a < tries; a++){
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+    try {
+      const res = await fetch(N8N_BASE + path, { cache:'no-store', signal: ac.signal });
+      let data = null; try { data = await res.json(); } catch(e){}
+      if(!res.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
+      clearTimeout(to); return data || {};
+    } catch(e){ clearTimeout(to); last = (e && e.name === 'AbortError') ? new Error('The server took too long to answer. Try again in a minute.') : e; if(a < tries - 1) await new Promise(r => setTimeout(r, 5000 + a * 5000)); }
+  }
+  throw last;
 }
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); } catch(e){} }
@@ -4161,9 +4168,12 @@ function lBack(){ if(!recMayClose()) return; $x('xForm').classList.remove('on');
 /* ---------- hub load ---------- */
 async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading…';
-  const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
+  const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep, { tries:3 }); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
   const fr = u => force ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'fresh=1' : u;   // after our own change, skip the 90 s server cache
-  await Promise.all([job('queue', fr(hubQueueUrl()), 'the queue'), job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
+  await job('queue', fr(hubQueueUrl()), 'the queue');   // queue first and on its own: three heavy Sheets reads at once is what tripped the 429 limit
+  hubRender(); fuShow(HUB.tab || 'queue');
+  $x('hubUpdated').innerHTML = '<span class="d"></span> Loading sent and history…';
+  await Promise.all([job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
   hubRender(); fuShow(HUB.tab || 'queue');
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
   $x('hubUpdated').innerHTML = bad ? '<span class="d" style="background:var(--amber)"></span> ' + (3 - bad) + ' of 3 sections loaded' : '<span class="d"></span> Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
@@ -5098,9 +5108,9 @@ function hubQueueCounts(){
 }
 function hubQueueFetch(delay, full){
   clearTimeout(_hqT);
-  const seq = ++_hqSeq, c = $x('qfCount'); if(c) c.textContent = 'Loading…';
+  const seq = ++_hqSeq, c = $x('qfCount'); if(c) c.textContent = 'Loading… can take up to 20 s'; const qb = $x('qBody'); if(qb){ qb.style.opacity = '.35'; qb.style.pointerEvents = 'none'; }
   _hqT = setTimeout(async () => {
-    try { const d = await n8nGet(hubQueueUrl()); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
+    try { const d = await n8nGet(hubQueueUrl(), { tries:3 }); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
     catch(e){ if(seq !== _hqSeq) return; HUB.errs.queue = { e, ep:'/hub-queue', label:'the queue' }; full = true; }
     if(full) hubRender(); else { hubQueueCounts(); hubQueueRows(); }
   }, delay || 0);
@@ -5116,7 +5126,7 @@ function hubPager(){
 }
 function hubPage(d){ const P = HUB.queue && HUB.queue.page; if(!P) return; HUB.qp.off = Math.max(0, P.offset + d * P.limit); hubQueueFetch(0, false); }
 function hubPageSize(v){ HUB.qp.lim = Number(v) || 100; HUB.qp.off = 0; lsSet('oright_hub_pagesize', String(HUB.qp.lim)); hubQueueFetch(0, false); }
-function hubBrand(b){ hubQF().brand = b; lsSet('oright_hub_brand', b || null); HUB.qp.off = 0; hubQueueFetch(0, true); }
+function hubBrand(b){ document.querySelectorAll('.bseg button').forEach(x => x.classList.remove('on')); const bt = document.querySelector('.bseg button[onclick="hubBrand(\'' + b + '\')"]'); if(bt) bt.classList.add('on'); hubQF().brand = b; lsSet('oright_hub_brand', b || null); HUB.qp.off = 0; hubQueueFetch(0, true); }
 function hubDrawQueue(){
   const el = $x('hubQueue'); if(HUB.errs.queue){ el.innerHTML = xErrBox('the queue', HUB.errs.queue.ep, HUB.errs.queue.e); return; }
   const items = (HUB.queue && HUB.queue.items) || [];
@@ -5145,7 +5155,7 @@ function hubDrawQueue(){
 function hubQFSet(k, v){ hubQF()[k] = v; HUB.qp.off = 0; hubQueueFetch((k === 'q' || k === 'min') ? 700 : 0, false); }
 function hubQFReset(){ HUB.f = null; HUB.qp.off = 0; hubQueueFetch(0, true); }
 function hubQueueRows(){
-  const items = (HUB.queue && HUB.queue.items) || [], F = hubQF(), body = $x('qBody'); if(!body) return;
+  const items = (HUB.queue && HUB.queue.items) || [], F = hubQF(), body = $x('qBody'); if(!body) return; body.style.opacity = ''; body.style.pointerEvents = '';
   const min = F.min === '' ? null : Number(F.min), q = F.q.toLowerCase();
   const PG = HUB.queue && HUB.queue.page;
   let rows = []; items.forEach((it, i) => {
