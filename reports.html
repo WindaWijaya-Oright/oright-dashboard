@@ -152,12 +152,12 @@ const TX = {
  three:['3 things this period','本期三件事'],aiFail:['The written summary could not be produced; the numbers below are the actual data.','文字摘要這次沒有產生，下方數字仍是系統的實際資料。'],
  langNote:['The summary was written in another language. Press Generate again to translate it.','摘要是用另一種語言產生的，請再按一次「產生報告」以翻譯。'],
  scriptWarn:['Some sentences were removed because they were not in Traditional Chinese.','部分句子因不是繁體中文而被移除。'],
- kSent:['Emails sent','寄出信件'],kTarget:['of target','目標'],kReply:['Reply rate (7+ days old)','回覆率（寄出滿 7 天）'],kPos:['Positive replies','正面回覆'],kMeet:['Meetings logged','會議'],kSQ:['Sample / quotation','樣品／報價'],
+ kSent:['Emails sent','寄出信件'],kSched:['Scheduled until {d}','已排程（到 {d}）'],kReply:['Reply rate','回覆率'],kEarly:['not yet 7 days old','寄出未滿 7 天'],kPos:['Positive replies','正面回覆'],kMeet:['Meetings logged','會議'],kSQ:['Sample / quotation','樣品／報價'],
  vsPrev:['vs previous','對比上期'],companies:['companies','間公司'],bounceT:['Bounce rate','退信率'],
  funnel:['Funnel since the start','累計漏斗'],step:['Step','階段'],cos:['Companies','公司數'],ofPrev:['% of previous','佔上一階段'],ofContacted:['% of contacted','佔已聯絡'],
  contacted:['Contacted','已聯絡'],replied:['Replied','已回覆'],meeting:['Meeting','會議'],sample:['Sample','樣品'],quotation:['Quotation','報價'],won:['Won','成交'],
- byPerson:['Emails vs target, per person','每人寄信量對比目標'],sentT:['Sent / target','已寄／目標'],status:['Status','狀態'],met:['Target met','已達標'],on_track:['On pace','進度正常'],behind:['Behind pace','落後進度'],
- teamRow:['Team','團隊'],paceNote:['Pace expected by now','目前應有進度'],
+ byPerson:['Emails per person','每人寄信量'],sentT:['Sent','已寄'],schedT:['Scheduled','已排程'],
+ teamRow:['Team','團隊'],
  chan:['Reply rate by channel (emails ≥7 days old, bounces excluded)','各通路回覆率（寄出滿 7 天、不含退信）'],channel:['Channel','通路'],reply:['Replied','回覆'],rate:['Rate','回覆率'],smallN:['small sample','樣本太小'],
  hot:['Hot leads','熱門潛在客戶'],noHot:['No hot leads right now.','目前沒有熱門潛在客戶。'],company:['Company','公司'],country:['Country','國家'],signal:['Signal','訊號'],owner:['Owner','負責人'],
  sigPos:['positive reply','正面回覆'],sigClick:['link clicks','連結點擊'],
@@ -176,12 +176,12 @@ const TX = {
  q2:['Auto vs manual (same Fit band)','自動寄送 vs 手動寄送（同適配分數區間）'],mode:['Mode','方式'],q2note:['Only bands where both modes have emails are compared.','只比較兩種方式都有寄信的區間。'],
  q3:['Channel × country (reply rate, n in brackets)','通路 × 國家（回覆率，括號內為樣本數）'],q3note:['Gray = fewer than {n} companies: do not read it as a trend.','灰色＝少於 {n} 間公司，不要當成趨勢。'],
  q4:['Email prompt versions','開發信提示詞版本'],ver:['Version','版本'],q4note:['A version needs at least {n} companies before a winner can be named.','每個版本至少要 {n} 間公司才能判定優劣。'],enough:['enough data','資料足夠'],
- trend:['Weekly emails sent vs target','每週寄信量對比目標'],
+ trend:['Weekly emails sent','每週寄信量'],
  noMature:['No emails from this month are 7+ days old yet, so there is nothing to judge. Pick a finished month.','這個月的信還沒有寄出滿 7 天，暫時無法判斷。請選擇已結束的月份。'],
  decide:['Decisions for next month (fill in by hand)','下個月的決定（請手動填寫）'],window:['Window','統計區間'],
  replies:['Replies in this period','本期回覆'],said:['They wrote','內容'],type:['Type','類型'],none:['None','無'],
  pipeline:['Pipeline now','目前漏斗'],checks:['Data checks','資料檢查'],
- srcT:['Where our leads come from','名單來源'],leads:['Leads','名單數'],lContacted:['Contacted','已聯絡'],
+ srcT:['Where our leads come from','名單來源'],needsReview:['Needs review','待確認'],leads:['Leads','名單數'],lContacted:['Contacted','已聯絡'],
  srcCol:['Source','來源'],thisPeriod:['This period','本期'],totalCol:['Total','累計'],outreachT:['Where our outreach goes','開發信的分布'],byChBrand:['By brand and channel','依品牌與通路'],byCountry:['By country','依國家'],bySource:['By lead source','依名單來源'],
  others:['Other countries','其他國家'],brandNotSet:['Brand not set','未設定品牌'],leadsOnFile:['Leads on file','名單數'],rateNote:['Reply rate = companies that replied ÷ companies first emailed at least 7 days ago. “Total” counts every company ever contacted; “This period” counts companies emailed in the period.','回覆率 ＝ 已回覆公司 ÷ 首次寄信滿 7 天的公司。「累計」是所有聯絡過的公司；「本期」是本期寄過信的公司。'],
  sentBy:['Sent by','寄信人'],background:['Background','背景'],repliedBy:['Replied by','回覆者'],statusNow:['Status now','目前狀態'],nextStep:['Next step','下一步'],noneRec:['none on record','尚無記錄'],weSent:['email(s) sent to them','封寄給對方'],alsoLooks:['may also be','也可能是'],fit:['Fit score','適配分數'],
@@ -207,15 +207,15 @@ const statusPill=s=>`<span class="pill ${s==='met'?'g':s==='on_track'?'g':'a'}">
 
 function chart(series,key,targetKey,h){
   const s=(series||[]);if(!s.length)return'';
-  const W=700,H=h||200,pl=34,pb=26,pt=10,max=Math.max(1,...s.map(x=>Math.max(x[key]||0,x[targetKey]||0)))*1.15;
+  const W=700,H=h||200,pl=34,pb=26,pt=10,max=Math.max(1,...s.map(x=>x[key]||0))*1.15;targetKey=null;
   const bw=(W-pl)/s.length,bar=Math.min(46,bw*.6);
   let g='';
   [0,.5,1].forEach(f=>{const y=pt+(H-pt-pb)*(1-f/1.15*1.0/1);const v=Math.round(max/1.15*f);g+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#E6E8DE"/><text x="${pl-4}" y="${y+4}" font-size="10" text-anchor="end" fill="#55665F">${v}</text>`});
   s.forEach((x,i)=>{const cx=pl+bw*i+bw/2,v=x[key];
     if(v!=null){const bh=(H-pt-pb)*(v/max);g+=`<rect x="${cx-bar/2}" y="${H-pb-bh}" width="${bar}" height="${bh}" fill="#1F7A54" rx="2"/><text x="${cx}" y="${H-pb-bh-3}" font-size="10" text-anchor="middle" fill="#14302B">${v}</text>`}
-    const tg=x[targetKey];if(tg){const ty=H-pb-(H-pt-pb)*(tg/max);g+=`<line x1="${cx-bw/2+3}" x2="${cx+bw/2-3}" y1="${ty}" y2="${ty}" stroke="#B7791F" stroke-width="2"/>`}
+    const tg=targetKey?x[targetKey]:null;if(tg){const ty=H-pb-(H-pt-pb)*(tg/max);g+=`<line x1="${cx-bw/2+3}" x2="${cx+bw/2-3}" y1="${ty}" y2="${ty}" stroke="#B7791F" stroke-width="2"/>`}
     g+=`<text x="${cx}" y="${H-8}" font-size="10" text-anchor="middle" fill="#55665F">${esc(x.label)}</text>`});
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}</svg><div class="small"><span style="color:#1F7A54">■</span> ${esc(t('kSent'))} &nbsp; <span style="color:#B7791F">▬</span> ${esc(t('targetPace'))}</div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">${g}</svg><div class="small"><span style="color:#1F7A54">■</span> ${esc(t('kSent'))}</div>`;
 }
 function gauge(b){
   if(!b||b.rate_pct==null)return `<div class="small">—</div>`;
@@ -250,19 +250,20 @@ function funnelBlock(d){
   return table([[t('step')],[t('cos'),'n'],[''],[t('ofPrev'),'n'],[t('ofContacted'),'n']],f.map(x=>`<tr><td>${esc(names[x.step])}</td><td class="n">${x.n}</td><td style="width:35%">${meter(x.n/mx*100)}</td><td class="n">${P(x.pct_of_previous)}</td><td class="n">${P(x.pct_of_contacted)}</td></tr>`));
 }
 function personBlock(d){
-  const tg=d.targets;
-  const rows=[`<tr><td><b>${esc(t('teamRow'))}</b></td><td style="width:30%">${meter(tg.team.pct_of_target,tg.team.status==='behind'?'a':'g')}</td><td class="n">${tg.team.sent} / ${tg.team.target} (${P(tg.team.pct_of_target)})</td><td>${statusPill(tg.team.status)}</td></tr>`]
-   .concat(tg.people.map(p=>`<tr><td>${esc(p.owner)}</td><td>${meter(p.pct_of_target,p.status==='behind'?'a':'g')}</td><td class="n">${p.sent} / ${p.target} (${P(p.pct_of_target)})</td><td>${statusPill(p.status)}</td></tr>`));
-  return table([[''],[''],[t('sentT'),'n'],[t('status')]],rows)+`<div class="note">${esc(t('paceNote'))}: ${tg.pace_per_person} · ${tg.workdays_elapsed}/${tg.workdays_in_period}</div>`;
+  const tg=d.targets,sc=d.scheduled||{},sb=sc.by_person||{};
+  const rows=[`<tr><td><b>${esc(t('teamRow'))}</b></td><td class="n"><b>${tg.team.sent}</b></td><td class="n">${sc.count==null?'—':sc.count}</td></tr>`]
+   .concat(tg.people.map(p=>`<tr><td>${esc(p.owner)}</td><td class="n">${p.sent}</td><td class="n">${sb[p.owner]||0}</td></tr>`));
+  return table([[''],[t('sentT'),'n'],[t('schedT')+(sc.until?' ('+sc.until+')':''),'n']],rows);
 }
 function hotBlock(d){
   const h=d.hot_leads||[];if(!h.length)return `<div class="small">${esc(t('noHot'))}</div>`;
-  return table([[t('company')],[t('country')],[t('signal')],[t('owner')]],h.map(x=>`<tr><td>${esc(x.company)}</td><td>${esc(x.country)}</td><td>${x.signal==='clicks'?esc(t('sigClick'))+': '+esc(x.detail):esc(t('sigPos'))+': '+esc(x.detail)}</td><td>${esc(x.owner)}</td></tr>`));
+  return table([[t('company')],[t('country')],[t('signal')],[t('owner')]],h.map(x=>`<tr><td>${esc(x.company)}</td><td>${esc(x.country)}</td><td>${x.signal==='clicks'?esc(t('sigClick'))+': '+esc(x.detail):esc(t('sigPos'))+': '+esc(String(x.detail||'').replace(/^real reply:\s*/i,''))}</td><td>${esc(x.owner)}</td></tr>`));
 }
 function checksFooter(d){
   const c=(d.data_checks||[]);if(!c.length)return'';
   return `<details class="small noprint" style="margin-top:18px"><summary>${esc(t('checks'))} (${c.length})</summary><ul class="l">${c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`;
 }
+const fixChan=(brand,ch)=>{ch=String(ch||'');if(brand==="O'right PRO"&&ch&&ch!=='Salon'&&ch!=='Distributor')return t('needsReview');if(brand==="O'right"&&ch==='Salon')return t('needsReview');return ch};
 const cleanFit=v=>String(v||'').replace(/\s*\[[^\]]*\]\s*$/,'').trim();
 const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
 function repliesBlock(d){
@@ -271,13 +272,13 @@ function repliesBlock(d){
     const ci=x.company_info||{},prof=(ci.profile||[]).map(p=>`<b>${esc(String(p.k).replace(/_/g,' '))}:</b> ${esc(String(p.v).slice(0,160))}`);
     const fitTxt=cleanFit(ci.fit_reason),url=safeUrl(ci.website);
     const bg=[prof.join('<br>'),fitTxt?esc(fitTxt):''].filter(Boolean).join('<br>')||'—';
-    const chips=[x.country&&`<span class="chip">${esc(x.country)}</span>`,x.channel&&`<span class="chip b">${esc(x.channel)}</span>`,ci.alt_channel&&`<span class="chip">${esc(t('alsoLooks'))}: ${esc(ci.alt_channel)}</span>`,x.brand&&`<span class="chip">${esc(x.brand)}</span>`,x.lead_source&&`<span class="chip">${esc(srcName(x.lead_source))}</span>`,ci.fit_score!=null&&`<span class="chip">${esc(t('fit'))} ${esc(ci.fit_score)}</span>`].filter(Boolean).join('');
+    const chips=[x.country&&`<span class="chip">${esc(x.country)}</span>`,x.channel&&`<span class="chip b">${esc(fixChan(x.brand,x.channel))}</span>`,ci.alt_channel&&`<span class="chip">${esc(t('alsoLooks'))}: ${esc(ci.alt_channel)}</span>`,x.brand&&`<span class="chip">${esc(x.brand)}</span>`,ci.fit_score!=null&&`<span class="chip">${esc(t('fit'))} ${esc(ci.fit_score)}</span>`].filter(Boolean).join('');
     return `<div class="rc"><div class="rh"><span style="color:var(--ink);font-weight:600;font-size:14px">${esc(x.company)}</span><span>${esc(x.at)}</span></div><dl>
-    <dt>${esc(t('sentBy'))}</dt><dd><b>${esc(x.owner)}</b> · ${x.emails_we_sent} ${esc(t('weSent'))}${x.our_last_email&&x.our_last_email.subject?` · “${esc(x.our_last_email.subject)}”`:''}</dd>
     <dt>${esc(t('country'))} / ${esc(t('channel'))}</dt><dd>${chips}${ci.city?` <span class="small">${esc(ci.city)}</span>`:''}${url?` <a class="small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https?:\/\//,''))}</a>`:''}</dd>
     <dt>${esc(t('background'))}</dt><dd class="small" style="color:#243D37;font-size:13px">${bg}</dd>
-    <dt>${esc(t('repliedBy'))}</dt><dd>${esc(x.contact||'')} ${x.contact_email?`<span class="small">&lt;${esc(x.contact_email)}&gt;</span>`:''} <span class="pill">${esc(x.type)}</span></dd>
+    <dt>${esc(t('repliedBy'))}</dt><dd>${esc(x.contact||'')} ${x.contact_email?`<span class="small">&lt;${esc(x.contact_email)}&gt;</span>`:''}${x.contact_title?` <span class="small">${esc(x.contact_title)}</span>`:''} <span class="pill">${esc(x.type)}</span></dd>
     <dt>${esc(t('said'))}</dt><dd class="quote">“${esc(String(x.snippet||'').slice(0,320))}”</dd>
+    <dt>${esc(t('sentBy'))}</dt><dd><b>${esc(x.owner)}</b> · ${x.emails_we_sent} ${esc(t('weSent'))}${x.our_last_email&&x.our_last_email.subject?` · “${esc(x.our_last_email.subject)}”`:''}</dd>
     <dt>${esc(t('statusNow'))}</dt><dd>${esc(x.stage)}${x.next_step?` · ${esc(t('nextStep'))}: ${esc(x.next_step)}`:` · ${esc(t('nextStep'))}: ${esc(t('noneRec'))}`}</dd></dl></div>`;
   }).join('');
 }
@@ -303,19 +304,18 @@ function outreachBlocks(d){
   const mx=Math.max(1,...o.by_country.map(x=>x.total));
   const crow=x=>`<tr><td>${esc(x.key)}</td><td class="n">${x.period}</td><td class="n">${x.total}</td><td style="width:22%">${meter(x.total/mx*100)}</td><td>${rateTxt(x)}</td></tr>`;
   const oth=o.by_country_others;
-  h+=`<div class="grid g2"><div>`+sec(t('byCountry'),table([[t('country')],[t('thisPeriod'),'n'],[t('totalCol'),'n'],[''],[t('rate')]],o.by_country.map(crow).concat(oth.countries?[`<tr><td class="small">${esc(t('others'))} (${oth.countries})</td><td class="n">${oth.period}</td><td class="n">${oth.total}</td><td></td><td>${rateTxt({mature_n:oth.mature_n,mature_replied:oth.mature_replied,rate_pct:oth.mature_n?+(100*oth.mature_replied/oth.mature_n).toFixed(1):null,enough:oth.mature_n>=o.min_n})}</td></tr>`]:[]).concat([totRow(o.by_country.concat(oth.countries?[{period:oth.period,total:oth.total,mature_n:oth.mature_n,mature_replied:oth.mature_replied}]:[]))])))+`</div><div>`;
-  h+=sec(t('bySource'),table([[t('srcCol')],[t('leadsOnFile'),'n'],[t('thisPeriod'),'n'],[t('totalCol'),'n'],[t('rate')]],o.by_source.map(x=>`<tr><td>${esc(srcName(x.key))}</td><td class="n">${x.leads_in_pool}</td><td class="n">${x.period}</td><td class="n">${x.total}</td><td>${rateTxt(x)}</td></tr>`)))+`</div></div>`;
+  h+=`<div>`+sec(t('byCountry'),table([[t('country')],[t('thisPeriod'),'n'],[t('totalCol'),'n'],[''],[t('rate')]],o.by_country.map(crow).concat(oth.countries?[`<tr><td class="small">${esc(t('others'))} (${oth.countries})</td><td class="n">${oth.period}</td><td class="n">${oth.total}</td><td></td><td>${rateTxt({mature_n:oth.mature_n,mature_replied:oth.mature_replied,rate_pct:oth.mature_n?+(100*oth.mature_replied/oth.mature_n).toFixed(1):null,enough:oth.mature_n>=o.min_n})}</td></tr>`]:[]).concat([totRow(o.by_country.concat(oth.countries?[{period:oth.period,total:oth.total,mature_n:oth.mature_n,mature_replied:oth.mature_replied}]:[]))])))+`</div>`;
   return h;
 }
 
 // ---- report layouts ----
 function weekly(d){
   const t0=d.this_period,l0=d.last_period,tg=d.targets,rr=d.reply_rate.this_period_cohort,rp=d.reply_rate.last_period_cohort,pr=d.positive_replies||{};
-  const tone=tg.team.status==='behind'?'warn':'ok';
+  const tone='ok',sc=d.scheduled||{},ra=(d.reply_rate||{}).this_period_all;
   let h=header(d)+narrativeBlock(d);
   h+=`<div class="grid g5">`+
-   tile(t('kSent'),t0.emails_sent,`${t('kTarget')} ${tg.team.target} (${P(tg.team.pct_of_target)})<br>${delta(t0.emails_sent,l0.emails_sent)}`,tone)+
-   tile(t('kReply'),rr.companies_contacted?P(rr.rate_pct):'—',`${rr.companies_replied}/${rr.companies_contacted} ${t('companies')}${rr.companies_contacted<30?' <span class="pill a">'+esc(t('smallN'))+'</span>':''}<br>${esc(t('vsPrev'))} ${rp.companies_contacted?P(rp.rate_pct):'—'}`)+
+   tile(t('kSent'),t0.emails_sent,`${sc.count!=null?esc(t('kSched',{d:sc.until}))+': '+sc.count+'<br>':''}${delta(t0.emails_sent,l0.emails_sent)}`,tone)+
+   (rr.companies_contacted?tile(t('kReply'),P(rr.rate_pct),`${rr.companies_replied}/${rr.companies_contacted} ${t('companies')}${rr.companies_contacted<30?' <span class="pill a">'+esc(t('smallN'))+'</span>':''}<br>${esc(t('vsPrev'))} ${rp.companies_contacted?P(rp.rate_pct):'—'}`):tile(t('kReply'),ra&&ra.companies_contacted?P(ra.rate_pct):'—',ra&&ra.companies_contacted?`${ra.companies_replied}/${ra.companies_contacted} ${t('companies')} <span class="pill a">${esc(t('kEarly'))}</span>`:''))+
    tile(t('kPos'),pr.positive==null?'—':pr.positive,`${pr.companies_replied||0} ${t('companies')} · ${pr.unclassified||0} ${t('notClassified')}`)+
    tile(t('kMeet'),t0.meetings_logged,esc(delta(t0.meetings_logged,l0.meetings_logged)))+
    tile(t('kSQ'),`${t0.samples_logged} / ${t0.quotations_logged}`,esc(delta(t0.samples_logged+t0.quotations_logged,l0.samples_logged+l0.quotations_logged)))+`</div>`;
@@ -344,7 +344,7 @@ function monthly(d){
   const s=d.segmentation||{},t0=d.this_period,l0=d.last_period,rr=d.reply_rate,tg=d.targets,pr=d.positive_replies||{};
   let h=header(d)+narrativeBlock(d);
   h+=`<div class="grid g5">`+
-   tile(t('kSent'),t0.emails_sent,`${t('kTarget')} ${tg.team.target} (${P(tg.team.pct_of_target)})<br>${delta(t0.emails_sent,l0.emails_sent)}`)+
+   tile(t('kSent'),t0.emails_sent,delta(t0.emails_sent,l0.emails_sent))+
    tile(t('kReply'),rr.this_period_cohort.companies_contacted?P(rr.this_period_cohort.rate_pct):'—',`${esc(t('vsPrev'))} ${rr.last_period_cohort.companies_contacted?P(rr.last_period_cohort.rate_pct):'—'}`)+
    tile(t('kPos'),pr.positive==null?'—':pr.positive,`${pr.companies_replied||0} ${t('companies')}`)+
    tile(t('kMeet'),t0.meetings_logged,esc(delta(t0.meetings_logged,l0.meetings_logged)))+
@@ -372,7 +372,7 @@ function asText(d){
   L.push(`${t(d.period)} · ${d.window.start} ~ ${d.window.end} · ${d.owner_filter||t('team')}`,'',n.headline||'');
   (n.highlights||[]).forEach((x,i)=>L.push(`${i+1}. ${x.text}`));
   const t0=d.this_period,tg=d.targets;
-  L.push('',`${t('kSent')}: ${t0.emails_sent} / ${tg.team.target}`,`${t('kReply')}: ${P(d.reply_rate.this_period_cohort.rate_pct)}`,`${t('kPos')}: ${(d.positive_replies||{}).positive??'—'}`,`${t('kMeet')}: ${t0.meetings_logged}`);
+  L.push('',`${t('kSent')}: ${t0.emails_sent}${d.scheduled?` (${t('kSched',{d:d.scheduled.until})}: ${d.scheduled.count})`:''}`,`${t('kReply')}: ${P((d.reply_rate.this_period_cohort.companies_contacted?d.reply_rate.this_period_cohort:(d.reply_rate.this_period_all||{})).rate_pct)}`,`${t('kPos')}: ${(d.positive_replies||{}).positive??'—'}`,`${t('kMeet')}: ${t0.meetings_logged}`);
   return L.join('\n');
 }
 
