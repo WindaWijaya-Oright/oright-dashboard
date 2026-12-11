@@ -1414,7 +1414,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
       <div class="nav-item" data-page="leads" onclick="showPage('leads')" style="gap:6px; padding-right:8px;"><span data-i18n="nav_leads">Leads &amp; Companies</span></div>
       <div class="nav-item" data-page="pipeline" onclick="showPage('pipeline')"><span data-i18n="nav_pipeline">Pipeline</span></div>
       <div class="nav-label"><span data-i18n="nav_comm">COMMUNICATION</span></div>
-      <div class="nav-item" data-page="outreach" onclick="showPage('outreach')"><span data-i18n="nav_outreach">Outreach Hub</span> <span class="cnt" id="navHubCnt" style="display:none">0</span></div>
+      <div class="nav-item" data-page="outreach" onclick="showPage('outreach')"><span data-i18n="nav_outreach">Outreach Hub</span> <span class="cnt" id="navHubCnt" style="display:none">0</span> <span class="cnt" id="navHubRep" style="display:none;background:#c0392b;color:#fff">0</span></div>
       <div class="nav-item" data-page="market" onclick="showPage('market')"><span data-i18n="nav_market">Market Intelligence</span></div>
       <div class="nav-label"><span data-i18n="nav_exec">EXECUTIVE</span></div>
       <div class="nav-item" data-page="executive" onclick="showPage('executive')"><span data-i18n="nav_executive">Team Overview</span></div>
@@ -1682,7 +1682,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
           <button class="btn-secondary" style="flex:none; padding:9px 16px;" onclick="hubLoad(true)">Refresh</button>
         </div>
       </div>
-      <div id="hubMode"></div>
+      <div id="hubMode"></div><div id="hubReplyBar"></div>
       <div class="x-tabs" id="hubTabs">
         <div class="x-tab on" data-t="queue" onclick="hubTab('queue')">To contact <span id="hubCntQueue" style="opacity:.6"></span></div>
         <div class="x-tab" data-t="auto" onclick="hubTab('auto')">Auto-send <span id="hubCntAuto" style="opacity:.6"></span></div>
@@ -2031,7 +2031,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
     <label class="f" style="margin-top:16px">Timeline</label>
     <div id="lTl"></div>
   </div>
-  <div class="ft"><button class="x-btn" id="lFollowBtn" onclick="lFollow()" style="display:none">Follow up</button><button class="x-btn" onclick="lAddMenu()">Add event</button><button class="x-btn" onclick="holdOpen(HUB.leadKey, ($x('lTitle') || {}).textContent)">Hold</button><span style="flex:1"></span><button class="x-btn g" onclick="bOpen()">Generate brief</button></div>
+  <div class="ft"><button class="x-btn" id="lFollowBtn" onclick="lFollow()" style="display:none">Follow up</button><button class="x-btn" onclick="lAddMenu()">Add event</button><button class="x-btn" onclick="holdOpen(HUB.leadKey, ($x('lTitle') || {}).textContent)">Hold</button><button class="x-btn" onclick="reassignOpen(HUB.leadKey, ($x('lTitle') || {}).textContent)">Re-assign</button><span style="flex:1"></span><button class="x-btn g" onclick="bOpen()">Generate brief</button></div>
 </div>
 
 <!-- Form slide-over (reply, meeting, sample, quote, order, lost, nurture, note) -->
@@ -4175,6 +4175,7 @@ async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading sent and history…';
   await Promise.all([job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
   hubRender(); fuShow(HUB.tab || 'queue');
+  hubReplyPoll();
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
   $x('hubUpdated').innerHTML = bad ? '<span class="d" style="background:var(--amber)"></span> ' + (3 - bad) + ' of 3 sections loaded' : '<span class="d"></span> Updated ' + new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
 }
@@ -4950,6 +4951,12 @@ function dncMatch(L){
   const web = host((L.dossier && L.dossier.website) || L.website), em = String(L.contact_email || '').toLowerCase().split('@')[1] || '', nm = flat(L.company || L.name);
   return list.find(x => [x.website_domain, x.email_domain].some(d => ok(web, d) || ok(em, d)) || (nm && flat(x.company) === nm)) || null;
 }
+function unsubOf(mk){ const l = ((HUB.hist && HUB.hist.leads) || []).find(x => x.match_key === mk); return (l && l.unsubscribed) || null; }
+function unsubBanner(mk){
+  const u = unsubOf(mk); if(!u || !u.length) return '';
+  return '<div class="x-err" style="margin:10px 0"><b>Unsubscribed.</b> ' + u.map(x => escH(x.email || 'an address') + (x.at ? ' on ' + escH(String(x.at).slice(0, 10)) : '')).join(', ') + ' used the unsubscribe link. No email goes to ' + (u.length > 1 ? 'these addresses' : 'this address') + ' any more. Other contacts at this company can still be written to. The email history stays here.</div>';
+}
+function hubShowUnsub(){ hubTab('hist'); HUB.hs = ''; hubDrawHist(); const f = $x('hf'); if(f) f.value = '__unsub'; hubHistRows(); }
 function dncBanner(L){
   if(!DNC.data && !DNC.loading && !DNC.err) dncLoad();
   const m = dncMatch(L); if(!m) return '';
@@ -5020,8 +5027,24 @@ function hubRender(){
   $x('hubMode').innerHTML = hubSafetyHTML(Q) + ((Q && Q.test_mode) ? '<div class="x-note amber"><b>TEST MODE.</b> Emails can only be sent to your own office address' + ((Q.test_addresses || []).length ? ' (' + escH(Q.test_addresses.join(', ')) + ')' : '') + '. Sending to real leads is switched on later, after IT opens external sending.</div>' : '');
   $x('hubCntQueue').textContent = Q ? '· ' + (Q.page ? Q.total_items : (Q.items || []).length + (Q.total_items > (Q.items || []).length ? ' of ' + Q.total_items : '')) : ''; $x('hubCntQueue').title = (Q && !Q.page && Q.total_items > (Q.items || []).length) ? ('Only the ' + (Q.items || []).length + ' highest-Fit leads are listed. ' + (Q.total_items - (Q.items || []).length) + ' lower-Fit leads are cut by the list limit (HUB_QUEUE_LIMIT).') : ''; $x('hubCntSent').textContent = S ? '· ' + ((S.rows || []).length) : ''; $x('hubCntHist').textContent = H ? '· ' + ((H.leads || []).length) : '';
   const nc = document.getElementById('navHubCnt'); if(nc){ const n = Q ? (Q.page ? Q.page.ready_count : (Q.items || []).filter(i => !i.below_min).length) : 0; nc.textContent = n; nc.style.display = n ? '' : 'none'; }
-  hubDrawQueue(); hubDrawSent(); hubDrawHist();
+  hubDrawQueue(); hubDrawSent(); hubDrawHist(); hubReplyAlert();
 }
+/* replies waiting: a lead whose stage is Replied has written back and nobody has logged an answer yet */
+function hubRepliesWaiting(){ const L = (HUB.hist && HUB.hist.leads) || []; return L.filter(l => l.stage === 'Replied'); }
+function hubReplyAlert(){
+  const W = hubRepliesWaiting(), me = getCurrentUser(), mine = W.filter(l => { const o = leadOwner(l.match_key); return o && o === me; });
+  const n = W.length, m = mine.length;
+  const tab = $x('hubCntHist'); if(tab && HUB.hist){ const base = (HUB.hist.leads || []).length; tab.innerHTML = '· ' + base + (n ? ' <span style="background:#c0392b;color:#fff;border-radius:10px;padding:1px 7px;font-size:11px;opacity:1;margin-left:4px">' + n + ' replied</span>' : ''); }
+  const nav = document.getElementById('navHubRep'); if(nav){ nav.textContent = n; nav.style.display = n ? '' : 'none'; nav.title = n + ' replies waiting for an answer'; }
+  try { document.title = (n ? '(' + n + ') ' : '') + String(document.title).replace(/^\(\d+\)\s*/, ''); } catch(e){}
+  const el = $x('hubReplyBar'); if(!el) return;
+  const rep = n ? '<div class="x-note amber" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>' + n + ' repl' + (n === 1 ? 'y is' : 'ies are') + ' waiting for an answer.</b>' + (m ? ' <b>' + m + '</b> ' + (m === 1 ? 'is' : 'are') + ' on your leads (' + escH(senderShow(me)) + ').' : '') + '</span><button class="x-btn p" onclick="hubShowReplies()">Show replies</button></div>' : '';
+  const U = ((HUB.hist && HUB.hist.leads) || []).filter(l => l.unsubscribed && l.unsubscribed.length), nu = U.length;
+  el.innerHTML = rep + (nu ? '<div class="x-note" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fbeeee"><span><b>' + nu + ' lead' + (nu === 1 ? ' has' : 's have') + ' unsubscribed.</b> They no longer receive any email from us. The history stays.</span><button class="x-btn" onclick="hubShowUnsub()">Show them</button></div>' : '');
+}
+function hubShowReplies(){ hubTab('hist'); const f = $x('hf'); if(f){ f.value = 'Replied'; } HUB.hs = ''; hubDrawHist(); const f2 = $x('hf'); if(f2) f2.value = 'Replied'; hubHistRows(); }
+/* Replies are checked when the Hub loads (Refresh or opening the page). No timer: the history is a heavy read and replies are handled once a day. */
+function hubReplyPoll(){}
 const xHref = u => { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : (u ? 'https://' + u : ''); };
 const xClean = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 function xIg(v){ const n = parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10); if(!/^\s*[0-9][0-9,.]*\s*$/.test(String(v == null ? '' : v)) || !isFinite(n)) return ''; return n.toLocaleString('en-US') + (n >= 10000 ? ' (high)' : n >= 5000 ? ' (medium)' : n >= 1000 ? ' (low)' : ''); }
@@ -5057,6 +5080,44 @@ const addMonthsISO = n => { const d = new Date(); d.setMonth(d.getMonth() + n); 
 const HOLD_REASONS = ['Not now / bad timing', 'Waiting for their decision', 'No budget right now', 'No warehouse / logistics in their region', 'Others'];
 const DECL_REASONS = ['Not interested', 'Already has a supplier', 'Not a fit for them', 'Others'];
 function qHoldOpen(i){ const q = HUB.queue.items[i]; if(q) holdOpen(q.match_key, q.name, q.state); }
+
+/* ---------- RE-ASSIGN a lead to a colleague (same brand). Old emails stay; the new owner continues from their own mailbox ---------- */
+function reassignHandover(mk, name){
+  const rows = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk && !/^draft$/i.test(r.status || '')).sort((a, b) => String(a.sent_at || a.scheduled_at || '').localeCompare(String(b.sent_at || b.scheduled_at || '')));
+  const l = ((HUB.hist && HUB.hist.leads) || []).find(x => x.match_key === mk) || {};
+  const day = v => v ? String(v).slice(0, 10) : '—';
+  const out = ['HAND-OVER: ' + (name || l.company || mk), [l.country, l.channel].filter(Boolean).join(' · '), l.contact_name ? 'Contact: ' + l.contact_name + (l.contact_title ? ' (' + l.contact_title + ')' : '') : '', 'Stage: ' + (l.stage || '—') + (l.next_step ? ' · Next step: ' + l.next_step : ''), l.last_note && l.last_note.text ? 'Latest note: ' + l.last_note.text : '', '', 'Emails so far:'].filter(x => x !== '');
+  rows.forEach(r => out.push('- ' + day(r.sent_at || r.scheduled_at) + ' · by ' + (senderShow(senderNorm(r.sent_by)) || '—') + ' · ' + (r.subject || '(no subject)') + ' · ' + (r.status || '') + (r.clicks ? ' · ' + r.clicks + ' click' + (r.clicks > 1 ? 's' : '') : '') + (r.replied_at ? ' · REPLIED ' + day(r.replied_at) : '')));
+  if(!rows.length) out.push('- none yet');
+  return out.join('\n');
+}
+function reassignOpen(mk, name){
+  const cur = leadOwner(mk), curBr = senderBrandOf(cur);
+  const targets = ROSTER_USERS.filter(u => u !== cur && (!curBr || senderBrandOf(u) === curBr));
+  const sched = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk && /^(scheduled|queued|sending)$/i.test(r.status || '')).length;
+  const old = document.getElementById('xFM'); if(old) old.remove();
+  const d = document.createElement('div'); d.id = 'xFM'; d.style.cssText = 'position:fixed;inset:0;background:rgba(15,25,20,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const inp = 'width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;box-sizing:border-box';
+  d.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px 20px;width:min(560px,100%);max-height:92vh;overflow:auto"><h3 style="margin:0 0 4px;font-size:16px">Re-assign ' + escH(name || 'lead') + '</h3>' +
+    '<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:8px">Current owner: <b>' + escH(cur ? senderShow(cur) : 'nobody yet') + '</b>' + (curBr ? ' (' + escH(BRAND_NAME[curBr]) + '). You can only hand it to someone from the same brand.' : '.') + ' The old emails, replies and notes stay in the history. Only who continues changes.</div>' +
+    (sched ? '<div class="x-warn" style="margin:8px 0"><span><b>' + sched + ' email' + (sched > 1 ? 's are' : ' is') + ' still scheduled</b> from ' + escH(senderShow(cur)) + '. They will go out from ' + escH(senderShow(cur)) + ' as planned. Cancel them in the Sent tab first if the new owner should take over completely.</span></div>' : '') +
+    '<div class="x-note blue" style="margin:8px 0;font-size:12.5px;line-height:1.55"><b>How to do it</b><br>1. In Outlook, forward the whole thread from ' + escH(cur ? senderShow(cur) : 'the sender') + ' to the new owner, so they get the real emails and any replies.<br>2. Choose the new owner below and press Re-assign. The system now lets only them write and send to this lead.<br>3. Optional: copy the hand-over note below into the forward.</div>' +
+    '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">New owner</label><select id="raTo" style="' + inp + '">' + (targets.length ? targets.map(u => '<option value="' + escH(u) + '">' + escH(senderShow(u)) + '</option>').join('') : '<option value="">No one else in this brand</option>') + '</select>' +
+    '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">Why (shown in the history)</label><textarea id="raNote" rows="2" style="' + inp + '" placeholder="e.g. Karen is on leave, Sharon takes over"></textarea>' +
+    '<label style="display:block;font-size:11.5px;color:var(--ink-faint);margin:8px 0 3px">Hand-over note</label><textarea id="raBrief" rows="9" readonly style="' + inp + ';font-family:ui-monospace,Menlo,monospace;font-size:11.5px">' + escH(reassignHandover(mk, name)) + '</textarea>' +
+    '<div id="raErr" style="color:var(--red);font-size:12px;margin-top:8px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="x-btn" id="raCopy">Copy hand-over note</button><button class="x-btn" id="raC">Cancel</button><button class="x-btn p" id="raS"' + (targets.length ? '' : ' disabled') + '>Re-assign</button></div></div>';
+  document.body.appendChild(d);
+  d.querySelector('#raC').onclick = () => d.remove();
+  d.querySelector('#raCopy').onclick = () => { const t = d.querySelector('#raBrief'); t.select(); try { navigator.clipboard.writeText(t.value); } catch(e){ document.execCommand('copy'); } showToast('Hand-over note copied'); };
+  d.querySelector('#raS').onclick = async () => {
+    const to = d.querySelector('#raTo').value, note = d.querySelector('#raNote').value.trim(), b = d.querySelector('#raS'), er = d.querySelector('#raErr');
+    if(!to){ er.textContent = 'Pick the new owner.'; return; }
+    if(!confirm('Hand ' + (name || 'this lead') + ' over to ' + senderShow(to) + '?\n\nOnly ' + senderShow(to) + ' can write and send to it from now on.')) return;
+    b.disabled = true;
+    try { await n8nPost('/hub-event', { match_key:mk, type:'reassign', data:{ from:cur, to, by:getCurrentUser(), note } }); d.remove(); showToast('Re-assigned to ' + senderShow(to)); hubLoad(true); }
+    catch(e){ er.textContent = e.message; b.disabled = false; }
+  };
+}
 function holdOpen(mk, name, cur){
   const old = document.getElementById('xFM'); if(old) old.remove();
   const d = document.createElement('div'); d.id = 'xFM'; d.style.cssText = 'position:fixed;inset:0;background:rgba(15,25,20,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
@@ -5238,7 +5299,7 @@ function hubDrawHist(){
   const cur = HUB.hs || '';
   const sel = 'padding:8px 10px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:13px';
   el.innerHTML = '<div class="x-sig-row">' + SIGNAL_ORDER.filter(k => cnt[k]).map(k => '<button class="x-sigb ' + SIGNAL[k][0] + (cur === k ? ' on' : '') + '" onclick="hubHistSig(\'' + k + '\')"><b>' + cnt[k] + '</b> ' + SIGNAL[k][1] + '</button>').join('') + (cur ? '<button class="x-sigb" onclick="hubHistSig(\'\')">Show all</button>' : '') + '</div>' +
-    '<div style="display:flex;gap:10px;margin:10px 0 12px;flex-wrap:wrap"><input id="hq" placeholder="Search company or contact" oninput="hubHistRows()" style="' + sel + ';min-width:240px"><select id="hf" onchange="hubHistRows()" style="' + sel + '"><option value="">All stages</option>' + STAGE_LIST.map(s => '<option>' + s + '</option>').join('') + '</select></div>' +
+    '<div style="display:flex;gap:10px;margin:10px 0 12px;flex-wrap:wrap"><input id="hq" placeholder="Search company or contact" oninput="hubHistRows()" style="' + sel + ';min-width:240px"><select id="hf" onchange="hubHistRows()" style="' + sel + '"><option value="">All stages</option>' + STAGE_LIST.map(s => '<option>' + s + '</option>').join('') + '<option value="__unsub">Unsubscribed</option></select></div>' +
     '<div class="x-panel"><table class="x-tbl"><thead><tr><th>Signal</th><th>Lead</th><th>Country · channel</th><th class="r">Emails</th><th>Clicks</th><th>Last activity</th><th>What to do</th><th>Stage</th></tr></thead><tbody id="hBody"></tbody></table></div>' +
     '<details class="x-note blue" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">How these labels are decided</summary><div style="margin-top:6px"><b>HOT</b>: they replied, or clicked 3+ times in the last 7 days, or clicked two different links. <b>Active</b>: stage is Meeting, Sample or Quotation. <b>Follow up</b>: no reply after ' + ((HUB.queue && HUB.queue.gap) || 5) + '+ days and follow-ups remain, or a Nurture/Cold revisit date has arrived. <b>Warm</b>: 1-2 clicks. <b>Waiting</b>: sent recently. <b>Cold</b>: all follow-ups sent, no reply. A click is a signal, not proof of interest: company mail scanners can open links too, and clicks within 20 seconds of sending are ignored.</div></details>';
   hubHistRows();
@@ -5246,11 +5307,11 @@ function hubDrawHist(){
 function hubHistSig(k){ HUB.hs = k; hubDrawHist(); }
 function hubHistRows(){
   const q = ($x('hq') ? $x('hq').value : '').toLowerCase(), f = $x('hf') ? $x('hf').value : '', sg = HUB.hs || '', L = (HUB.hist && HUB.hist.leads) || [], b = $x('hBody'); if(!b) return;
-  const rows = L.map((l, i) => ({ l, i })).filter(x => (!f || x.l.stage === f) && (!sg || x.l.signal === sg) && (!q || ((x.l.company || '') + ' ' + (x.l.contact_name || '')).toLowerCase().includes(q)));
+  const rows = L.map((l, i) => ({ l, i })).filter(x => (!f || (f === '__unsub' ? !!x.l.unsubscribed : x.l.stage === f)) && (!sg || x.l.signal === sg) && (!q || ((x.l.company || '') + ' ' + (x.l.contact_name || '')).toLowerCase().includes(q)));
   b.innerHTML = rows.length ? rows.map(x => {
     const l = x.l, S = SIGNAL[l.signal] || ['grey', '—'], d = l.days_since_sent;
     const hs = l.stage === 'Hold' ? 'hold' : l.stage === 'Lost' ? 'declined' : (l.stage === 'Nurture' && l.next_step_due) ? 'snoozed' : '';
-    return '<tr class="row' + (hs ? ' st-' + hs : '') + '" data-k="' + x.i + '" onclick="lOpen(HUB.hist.leads[+this.getAttribute(\'data-k\')].match_key)"><td><span class="x-pill ' + S[0] + '">' + S[1] + '</span></td><td><b>' + escH(l.company) + nmEN(l.company, l.match_key) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(l.contact_name || '') + (l.contact_title ? ', ' + escH(l.contact_title) : '') + '</div>' + noteLine(l.last_note) + '</td><td>' + escH(l.country) + ' · ' + escH(l.channel) + '</td><td class="r">' + escH(l.emails == null ? '' : l.emails) + '</td><td>' + (l.clicks ? '<b>' + l.clicks + '</b> ' + (xClickChips(l.click_links) || '') + (l.last_click_at ? '<div style="color:var(--ink-faint);font-size:11.5px">last ' + xDate(l.last_click_at, true) + '</div>' : '') : '<span style="color:var(--ink-faint)">0</span>') + '</td><td>' + xDate(l.last_at) + (d != null ? '<div style="color:var(--ink-faint);font-size:11.5px">' + (d === 0 ? 'sent today' : d + ' d since last email') + '</div>' : '') + '</td><td style="max-width:230px;font-size:12.5px">' + escH(l.signal_why || '') + '</td><td>' + (hs === 'snoozed' ? '<span class="x-pill snz">Contact again ' + escH(String(l.next_step_due).slice(0, 10)) + '</span>' : hs === 'declined' ? '<span class="x-pill dcl">Declined</span>' : hs === 'hold' ? '<span class="x-pill hld">On hold</span>' : '<span class="x-pill ' + stageColor(l.stage) + '">' + escH(l.stage || '—') + '</span>') + '<div onclick="event.stopPropagation()" style="margin-top:6px;display:flex;gap:10px;font-size:11.5px;white-space:nowrap">' + (hs ? '<a href="#" style="color:var(--brand);font-weight:700;text-decoration:none" onclick="resumeLead(HUB.hist.leads[' + x.i + '].match_key);return false">Resume</a>' + (hs === "declined" ? '' : '<a href="#" style="color:var(--ink-soft);text-decoration:none" onclick="holdOpen(HUB.hist.leads[' + x.i + '].match_key, HUB.hist.leads[' + x.i + '].company);return false">' + (hs === "snoozed" ? 'Change date' : 'Set date') + '</a>') : ((['Won'].includes(l.stage)) ? '' : '<a href="#" style="color:var(--ink-soft);text-decoration:none" onclick="holdOpen(HUB.hist.leads[' + x.i + '].match_key, HUB.hist.leads[' + x.i + '].company);return false">Hold</a>')) + '</div></td></tr>';
+    return '<tr class="row' + (hs ? ' st-' + hs : '') + '" data-k="' + x.i + '" onclick="lOpen(HUB.hist.leads[+this.getAttribute(\'data-k\')].match_key)"><td><span class="x-pill ' + S[0] + '">' + S[1] + '</span></td><td><b>' + escH(l.company) + nmEN(l.company, l.match_key) + (l.unsubscribed ? ' <span class="x-pill red" title="' + escH(l.unsubscribed.map(u => u.email).join(', ')) + ' clicked Unsubscribe. No email goes to this address any more.">Unsubscribed</span>' : '') + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(l.contact_name || '') + (l.contact_title ? ', ' + escH(l.contact_title) : '') + '</div>' + noteLine(l.last_note) + '</td><td>' + escH(l.country) + ' · ' + escH(l.channel) + '</td><td class="r">' + escH(l.emails == null ? '' : l.emails) + '</td><td>' + (l.clicks ? '<b>' + l.clicks + '</b> ' + (xClickChips(l.click_links) || '') + (l.last_click_at ? '<div style="color:var(--ink-faint);font-size:11.5px">last ' + xDate(l.last_click_at, true) + '</div>' : '') : '<span style="color:var(--ink-faint)">0</span>') + '</td><td>' + xDate(l.last_at) + (d != null ? '<div style="color:var(--ink-faint);font-size:11.5px">' + (d === 0 ? 'sent today' : d + ' d since last email') + '</div>' : '') + '</td><td style="max-width:230px;font-size:12.5px">' + escH(l.signal_why || '') + '</td><td>' + (hs === 'snoozed' ? '<span class="x-pill snz">Contact again ' + escH(String(l.next_step_due).slice(0, 10)) + '</span>' : hs === 'declined' ? '<span class="x-pill dcl">Declined</span>' : hs === 'hold' ? '<span class="x-pill hld">On hold</span>' : '<span class="x-pill ' + stageColor(l.stage) + '">' + escH(l.stage || '—') + '</span>') + '<div onclick="event.stopPropagation()" style="margin-top:6px;display:flex;gap:10px;font-size:11.5px;white-space:nowrap">' + (hs ? '<a href="#" style="color:var(--brand);font-weight:700;text-decoration:none" onclick="resumeLead(HUB.hist.leads[' + x.i + '].match_key);return false">Resume</a>' + (hs === "declined" ? '' : '<a href="#" style="color:var(--ink-soft);text-decoration:none" onclick="holdOpen(HUB.hist.leads[' + x.i + '].match_key, HUB.hist.leads[' + x.i + '].company);return false">' + (hs === "snoozed" ? 'Change date' : 'Set date') + '</a>') : ((['Won'].includes(l.stage)) ? '' : '<a href="#" style="color:var(--ink-soft);text-decoration:none" onclick="holdOpen(HUB.hist.leads[' + x.i + '].match_key, HUB.hist.leads[' + x.i + '].company);return false">Hold</a>')) + '<a href="#" style="color:var(--ink-soft);text-decoration:none" onclick="event.stopPropagation();reassignOpen(HUB.hist.leads[' + x.i + '].match_key, HUB.hist.leads[' + x.i + '].company);return false">Re-assign</a></div></td></tr>';
   }).join('') : '<tr><td colspan="8" class="x-empty">' + (L.length ? 'No lead matches this filter.' : '<b>No outreach history yet.</b><br>Every lead you email appears here with its full timeline.') + '</td></tr>';
 }
 
@@ -5384,15 +5445,20 @@ const SENDER_BRAND = { Winda:'ORIGHT', Jo:'ORIGHT', Karen:'PRO', SharonLai:'PRO'
 function senderBrandOf(name){ return SENDER_BRAND[name] || ''; }
 function senderNorm(v){ const n = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if(!n) return ''; const hit = ROSTER_USERS.find(u => u.toUpperCase() === n) || ROSTER_USERS.find(u => n.startsWith(u.toUpperCase())); return hit || ''; }
 /* pemilik lead = pengirim email pertama yang benar-benar terkirim (atau terjadwal) untuk match_key ini */
+function ovMap(){ const h = HUB.hist; if(!h) return {}; if(h.__ov) return h.__ov; const m = {}; (h.leads || []).forEach(l => { if(l.owner_override && l.owner_override.to){ const o = senderNorm(l.owner_override.to); if(o) m[l.match_key] = o; } }); h.__ov = m; return m; }
 function leadOwner(mk){
+  const ov = ovMap()[mk]; if(ov) return ov;   // a Re-assign event beats the sender of the first email
   const rows = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk && r.sent_by && !/^(failed|draft)$/i.test(r.status || '') && !/^bounced$/i.test(r.status || '') || (r.match_key === mk && r.sent_by && /^bounced$/i.test(r.status || '')));
   if(!rows.length) return '';
   rows.sort((a, b) => String(a.sent_at || a.scheduled_at || '').localeCompare(String(b.sent_at || b.scheduled_at || '')));
   return senderNorm(rows[0].sent_by);
 }
-function dOwnerMismatch(q){ if(!q || !(q.email_no > 1)) return ''; const o = leadOwner(q.match_key); return (o && o !== getCurrentUser()) ? o : ''; }
-function dGuardMismatch(q){ const me = senderBrandOf(getCurrentUser()), lb = String((q && q.brand) || '').toUpperCase() === 'PRO' ? 'PRO' : 'ORIGHT'; return (!!me && me !== lb) || !!dOwnerMismatch(q); }
-function dGuardSync(q){ const bad = dGuardMismatch(q), w = $x('dWrite'); if(w){ w.disabled = bad; w.title = bad ? (dOwnerMismatch(q) ? 'Follow-up must be sent by the person who sent the first email.' : 'This lead belongs to the other brand. Switch the sender or move the lead first.') : ''; } }
+function dOwnerMismatch(q){ if(!q) return ''; const o = leadOwner(q.match_key); return (o && o !== getCurrentUser()) ? o : ''; }   // whoever sent the first email owns the lead, for first emails and every follow-up
+function dSentUnknown(q){ return !!q && q.email_no > 1 && !(HUB.sent && HUB.sent.rows); }   // follow-up but the Sent list did not load: owner cannot be checked
+function dBrandOfLead(q){ return String((q && q.brand) || '').toUpperCase() === 'PRO' ? 'PRO' : 'ORIGHT'; }
+function dBrandBad(q){ const me = senderBrandOf(getCurrentUser()); return !!me && me !== dBrandOfLead(q); }
+function dGuardMismatch(q){ return dBrandBad(q) || !!dOwnerMismatch(q) || dSentUnknown(q); }
+function dGuardSync(q){ const bad = dGuardMismatch(q), w = $x('dWrite'); if(w){ w.disabled = bad; w.title = bad ? (dOwnerMismatch(q) ? 'This lead already belongs to ' + senderShow(dOwnerMismatch(q)) + '. Only that person can send to it.' : dSentUnknown(q) ? 'The Sent list did not load, so the owner cannot be checked. Press Refresh.' : 'This lead belongs to the other brand. Switch the sender or move the lead first.') : ''; } }
 function dSwitchTo(name){ setCurrentUser(name); if(HUB.qItem){ dMoveRender(HUB.qItem); dGuardSync(HUB.qItem); } }
 const BRAND_CHANNELS = { PRO:['Salon','Distributor'], ORIGHT:['Distributor','Retail','Amenities','OEM','Corporate Gifting'] };
 function brandChannelOk(brand, channel){ return (BRAND_CHANNELS[brand] || []).some(c => c.toLowerCase() === String(channel || '').toLowerCase()); }
@@ -5400,9 +5466,14 @@ function dMoveRender(q){
   const el = $x('dMove'); if(!el) return;
   const cur = String(q.brand || '').toUpperCase() === 'PRO' ? 'PRO' : 'ORIGHT', ch = String(q.channel || '');
   const sched = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === q.match_key && /^(scheduled|queued|sending)$/i.test(r.status || '')).length;
-  const bad = dGuardMismatch(q), meN = getCurrentUser(), rightUser = ROSTER_USERS.find(u => senderBrandOf(u) === cur) || '';
-  const own = dOwnerMismatch(q);
-  const warn = own ? '<div class="x-warn" style="margin:10px 0"><span>The first email to this lead was sent by <b>' + escH(senderShow(own)) + '</b>, so the follow-up must come from <b>' + escH(senderShow(own)) + '</b> (same name, same signature, replies go to the same mailbox). You are signed in as <b>' + escH(senderShow(meN)) + '</b>. <a href="#" onclick="dSwitchTo(\'' + own + '\');return false" style="color:var(--brand)">Switch sender to ' + escH(senderShow(own)) + '</a>.</span></div>' : bad ? '<div class="x-warn" style="margin:10px 0"><span>This lead belongs to <b>' + escH(BRAND_NAME[cur]) + '</b>, but you are sending as <b>' + escH(meN) + '</b> (' + escH(BRAND_NAME[senderBrandOf(meN)]) + '). The email cannot be written or sent from here. ' + (rightUser ? '<a href="#" onclick="dSwitchTo(\'' + rightUser + '\');return false" style="color:var(--brand)">Switch sender to ' + escH(rightUser) + '</a>, or ' : '') + 'move the lead to ' + escH(BRAND_NAME[senderBrandOf(meN)]) + ' below.</span></div>' : '';
+  const bad = dGuardMismatch(q), meN = getCurrentUser(), own = dOwnerMismatch(q), owAny = leadOwner(q.match_key), bb = dBrandBad(q), meBr = senderBrandOf(meN);
+  const proUsers = ROSTER_USERS.filter(u => senderBrandOf(u) === cur), link = u => '<a href="#" onclick="dSwitchTo(\'' + u + '\');return false" style="color:var(--brand)">Switch sender to ' + escH(senderShow(u)) + '</a>';
+  const W = t => '<div class="x-warn" style="margin:10px 0"><span>' + t + '</span></div>';
+  let warn = '';
+  if(bb && owAny) warn = W('This is an <b>' + escH(BRAND_NAME[cur]) + '</b> lead and it was already emailed by <b>' + escH(senderShow(owAny)) + '</b>. You are signed in as <b>' + escH(senderShow(meN)) + '</b> (' + escH(BRAND_NAME[meBr]) + '), so you cannot write or send to it. ' + link(owAny) + '.');
+  else if(bb) warn = W('You are <b>' + escH(BRAND_NAME[meBr]) + '</b> (' + escH(senderShow(meN)) + '), and this is an <b>' + escH(BRAND_NAME[cur]) + '</b> lead that nobody has emailed yet. ' + escH(BRAND_NAME[meBr]) + ' cannot send to ' + escH(BRAND_NAME[cur]) + ' leads. Either switch to an ' + escH(BRAND_NAME[cur]) + ' sender (' + proUsers.map(link).join(' · ') + ') or change the lead to ' + escH(BRAND_NAME[meBr]) + ' below first.');
+  else if(own) warn = W('The first email to this lead was sent by <b>' + escH(senderShow(own)) + '</b>, so only <b>' + escH(senderShow(own)) + '</b> can send to it, first emails and follow-ups alike (same name, same signature, replies go to the same mailbox). You are signed in as <b>' + escH(senderShow(meN)) + '</b>. ' + link(own) + ', or ask the team lead to re-assign it.');
+  else if(dSentUnknown(q)) warn = W('The Sent list did not load, so we cannot check who owns this lead. Press Refresh at the top and open it again.');
   const brOpts = ['ORIGHT', 'PRO'].map(b => '<option value="' + b + '"' + (b === cur ? ' selected' : '') + '>' + escH(BRAND_NAME[b]) + '</option>').join('');
   el.innerHTML = warn + '<details class="x-note" style="margin:10px 0"' + (bad ? ' open' : '') + '><summary style="cursor:pointer;font-weight:600">Wrong brand or channel? Change it here</summary>' +
     '<div style="font-size:12.5px;line-height:1.5;margin:8px 0">Now: <b>' + escH(BRAND_NAME[cur]) + '</b> · ' + escH(ch || 'no channel') + '. O\'right PRO only works with hair salons (Salon) and distributors. O\'right works with Distributor, Retail, Amenities, OEM and Corporate Gifting. A hair salon therefore belongs to O\'right PRO, channel Salon.</div>' +
@@ -5641,7 +5712,7 @@ function lDraw(){
   $x('lTitle').textContent = (L.company || L.name || HUB.leadKey) + (isNL(L.company || L.name) && _enIdx.m[HUB.leadKey] ? '  ·  ' + _enIdx.m[HUB.leadKey] : ''); $x('lSub').textContent = [L.country, L.channel, L.contact_name, L.contact_title, L.contact_email].filter(Boolean).join(' · ');
   $x('lSummary').innerHTML = xSummaryHTML(ev, L); lChannelsLoad();
   $x('lPills').innerHTML = (L.stage ? '<span class="x-pill ' + stageColor(L.stage) + '">' + escH(L.stage) + '</span>' : (L.status ? '' : '<span class="x-pill grey">Not contacted yet</span>')) + (L.status ? '<span class="x-pill ' + statusColor(L.status) + '">' + escH(L.status) + '</span>' : '');
-  $x('lDossier').innerHTML = dncBanner(L) + '<div class="x-scores" style="margin-top:14px">' + scoreTile('Fit', L.fit, FIT_BANDS) + scoreTile('ESG', L.esg, ESG_BANDS) + '</div>' + (L.dossier ? '<label class="f" style="margin-top:16px">Company</label>' + xDossier(L.dossier) : '');
+  $x('lDossier').innerHTML = unsubBanner(HUB.leadKey) + dncBanner(L) + '<div class="x-scores" style="margin-top:14px">' + scoreTile('Fit', L.fit, FIT_BANDS) + scoreTile('ESG', L.esg, ESG_BANDS) + '</div>' + (L.dossier ? '<label class="f" style="margin-top:16px">Company</label>' + xDossier(L.dossier) : '');
   const ck = Number(L.clicks) || 0; $x('lSignals').innerHTML = ck ? '<div class="x-note ' + (ck >= 2 ? 'amber' : 'blue') + '" style="margin-top:10px">' + (ck >= 2 ? '' : '') + '<b>Clicked ' + ck + ' time' + (ck === 1 ? '' : 's') + '</b>' + (L.last_click_at ? ', last on ' + xDate(L.last_click_at) : '') + '. This lead is opening the links in your signature.<div style="margin-top:4px">' + xClickChips(L.click_links) + '</div></div>' : '';
   $x('lFollowBtn').style.display = ((xRoundsOf(ev) || L.emails_sent || 0) > 0 && !['Replied', 'Meeting', 'Sample', 'Quotation', 'Won', 'Lost'].includes(L.stage) && L.status !== 'Replied' && L.status !== 'Bounced' && (xRoundsOf(ev) || L.emails_sent || 0) < 7) ? '' : 'none';
   const dd = xDays(L.stage_since); $x('lNext').innerHTML = (dd != null ? 'In this stage for <b>' + dd + ' day' + (dd === 1 ? '' : 's') + '</b>. ' : '') + (L.next_step ? 'Next step: <b>' + escH(L.next_step) + '</b>' + (L.next_step_due ? ' by ' + xDate(L.next_step_due, true) : '') : '<span style="color:var(--amber)">No next step set.</span>');
@@ -7092,7 +7163,7 @@ function opsModel(){
   Object.keys(replies).forEach(mk => contacted.add(mk));
   const first = {};   // lead owner = whoever sent the first email
   rows.forEach(r => { const s = senderNorm(r.sent_by); if(!s || !r.match_key || /^(failed|draft)$/i.test(r.status || '')) return; const t = String(r.sent_at || r.scheduled_at || ''); const o = first[r.match_key]; if(!o || t < o.t) first[r.match_key] = { s, t }; });
-  const owner = mk => first[mk] ? first[mk].s : '';
+  const owner = mk => ovMap()[mk] || (first[mk] ? first[mk].s : '');
   const total = (HUB.sent && HUB.sent.totals) || {}, got = rows.filter(r => r.sent_at).length;   // compare like with like: rows that carry a send time
   return { rows, L, lead, emails, contacted, replies, owner, undated:emails.filter(e => !e.day).length, got, truncated:Number(total.sent) > got ? Number(total.sent) : 0 };
 }
@@ -7506,16 +7577,16 @@ function teamDraw(){
       replies:Object.keys(M.replies).filter(mk => M.owner(mk) === u && opIn(M.replies[mk], R.from, R.to)).length, bounced,
       scheduled:M.rows.filter(r => senderNorm(r.sent_by) === u && /^(scheduled|sending|queued)$/i.test(r.status || '')).length,
       waiting:PC.lanes.reply.filter(x => M.owner(x.l.match_key) === u), due:PC.lanes.followup.filter(x => M.owner(x.l.match_key) === u).length,
-      last:all.reduce((a, e) => e.at && e.at > a ? e.at : a, '') };
+      unsub:((HUB.hist && HUB.hist.leads) || []).filter(l => l.unsubscribed && l.unsubscribed.length && M.owner(l.match_key) === u).length, last:all.reduce((a, e) => e.at && e.at > a ? e.at : a, '') };
   });
   const noSender = C.list.filter(e => !e.by).length;
   const orphanWait = PC.lanes.reply.filter(x => !M.owner(x.l.match_key)).length, orphanDue = PC.lanes.followup.filter(x => !M.owner(x.l.match_key)).length;
   const kpi = (l, v, f) => '<div class="x-kpi"><div class="l">' + l + '</div><div class="v">' + v + '</div><div class="f">' + f + '</div></div>';
   let h = opDataNotes(M) + '<div class="dfn-bar">' + opSeg(OP_TEAM_PERIODS, OPS.teamPeriod, 'teamPeriod') + '<span>' + (R.from ? opShort(R.from) + (R.from !== R.to ? ' – ' + opShort(R.to) : '') : 'All records') + '</span></div>';
   h += '<div class="x-grid db-kpis">' + kpi('Emails sent', opNum(C.emails), 'Team target this week: ' + week.length + ' of ' + (WEEK_TARGET * ROSTER_USERS.length)) + kpi('Companies emailed', opNum(C.companies), R.label) + kpi('Companies replied', opNum(C.replies), R.label) + kpi('Bounce rate', C.rate == null ? '—' : C.rate + '%', opNum(C.bounced) + ' bounced') + kpi('Replies waiting now', opNum(PC.lanes.reply.length), PC.lanes.reply.filter(x => x.overdue).length + ' older than ' + PIPE_CFG.replyDue + ' days') + '</div>';
-  h += '<div class="x-panel tm-panel"><h3>Each person</h3><div class="x-sub">Sending, results and what is still open. The weekly target column always shows the current week.</div><table class="x-tbl tm-tbl"><thead><tr><th>Person</th><th class="r">Emails</th><th>This week vs ' + WEEK_TARGET + '</th><th class="r">Companies</th><th class="r">Replied</th><th class="r">Bounced</th><th class="r">Scheduled</th><th class="r">Replies waiting</th><th class="r">Follow-ups due</th><th>Last sent</th></tr></thead><tbody>' +
-    per.map(p => '<tr><td><b>' + escH(senderShow(p.u)) + '</b><div>' + brChip(senderBrandOf(p.u)) + '</div></td><td class="r"><b>' + opNum(p.emails) + '</b></td><td><span class="tg-bar"><i style="width:' + Math.min(100, p.week / WEEK_TARGET * 100) + '%"></i></span> ' + p.week + '</td><td class="r">' + opNum(p.companies) + '</td><td class="r">' + opNum(p.replies) + '</td><td class="r">' + opNum(p.bounced) + '</td><td class="r">' + opNum(p.scheduled) + '</td><td class="r">' + (p.waiting.length ? '<b style="color:var(--red)">' + p.waiting.length + '</b>' : '0') + '</td><td class="r">' + opNum(p.due) + '</td><td>' + (p.last ? xDate(p.last, true) : '—') + '</td></tr>').join('') +
-    ((noSender || orphanWait || orphanDue) ? '<tr class="muted"><td>Sender not recorded</td><td class="r">' + opNum(noSender) + '</td><td></td><td></td><td></td><td></td><td></td><td class="r">' + opNum(orphanWait) + '</td><td class="r">' + opNum(orphanDue) + '</td><td></td></tr>' : '') + '</tbody></table></div>';
+  h += '<div class="x-panel tm-panel"><h3>Each person</h3><div class="x-sub">Sending, results and what is still open. The weekly target column always shows the current week.</div><table class="x-tbl tm-tbl"><thead><tr><th>Person</th><th class="r">Emails</th><th>This week vs ' + WEEK_TARGET + '</th><th class="r">Companies</th><th class="r">Replied</th><th class="r">Bounced</th><th class="r">Unsubscribed</th><th class="r">Scheduled</th><th class="r">Replies waiting</th><th class="r">Follow-ups due</th><th>Last sent</th></tr></thead><tbody>' +
+    per.map(p => '<tr><td><b>' + escH(senderShow(p.u)) + '</b><div>' + brChip(senderBrandOf(p.u)) + '</div></td><td class="r"><b>' + opNum(p.emails) + '</b></td><td><span class="tg-bar"><i style="width:' + Math.min(100, p.week / WEEK_TARGET * 100) + '%"></i></span> ' + p.week + '</td><td class="r">' + opNum(p.companies) + '</td><td class="r">' + opNum(p.replies) + '</td><td class="r">' + opNum(p.bounced) + '</td><td class="r">' + (p.unsub ? '<b>' + p.unsub + '</b>' : '0') + '</td><td class="r">' + opNum(p.scheduled) + '</td><td class="r">' + (p.waiting.length ? '<b style="color:var(--red)">' + p.waiting.length + '</b>' : '0') + '</td><td class="r">' + opNum(p.due) + '</td><td>' + (p.last ? xDate(p.last, true) : '—') + '</td></tr>').join('') +
+    ((noSender || orphanWait || orphanDue) ? '<tr class="muted"><td>Sender not recorded</td><td class="r">' + opNum(noSender) + '</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">' + opNum(orphanWait) + '</td><td class="r">' + opNum(orphanDue) + '</td><td></td></tr>' : '') + '</tbody></table></div>';
 
   /* points a manager should look at, with fixed rules */
   const flags = [];
@@ -7533,7 +7604,7 @@ function teamDraw(){
 
   const wl = PC.lanes.reply.slice(0, 10);
   const recent = M.emails.filter(e => e.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
-  h += '<div class="x-grid x-g2e"><div class="x-panel"><h3>Replies waiting for an answer</h3><div class="x-sub">Oldest first. Click to open.</div>' + (wl.length ? '<table class="x-tbl"><thead><tr><th>Company</th><th>Owner</th><th class="r">Days</th></tr></thead><tbody>' + wl.map(x => { const o = M.owner(x.l.match_key); return '<tr class="row" data-k="' + escH(x.l.match_key) + '" onclick="lOpen(this.getAttribute(\'data-k\'))"><td><b>' + escH(x.l.company) + nmEN(x.l.company, x.l.match_key) + '</b></td><td>' + escH(o ? senderShow(o) : '—') + '</td><td class="r">' + (x.d == null ? '—' : x.d) + '</td></tr>'; }).join('') + '</tbody></table>' + (PC.lanes.reply.length > 10 ? '<button class="x-btn" style="margin-top:10px" onclick="dashGoPipe(\'reply\')">See all ' + PC.lanes.reply.length + ' in Pipeline</button>' : '') : '<div class="x-empty">No reply is waiting.</div>') + '</div>' +
+  h += '<div class="x-grid x-g2e"><div class="x-panel"><h3>Replies waiting for an answer</h3><div class="x-sub">Oldest first. Click to open.</div>' + (wl.length ? '<table class="x-tbl"><thead><tr><th>Company</th><th>Owner</th><th class="r">Days</th></tr></thead><tbody>' + wl.map(x => { const o = M.owner(x.l.match_key); return '<tr class="row" data-k="' + escH(x.l.match_key) + '" onclick="lOpen(this.getAttribute(\'data-k\'))"><td><b>' + escH(x.l.company) + nmEN(x.l.company, x.l.match_key) + '</b></td><td>' + escH(o ? senderShow(o) : '—') + (ovMap()[x.l.match_key] ? ' <span title="Re-assigned" style="font-size:11px;color:var(--ink-faint)">↪</span>' : '') + ' <a href="#" style="font-size:11.5px;color:var(--ink-soft);margin-left:6px" onclick="event.stopPropagation();reassignOpen(\'' + escH(x.l.match_key).replace(/'/g, "\\'") + '\', \'' + escH(x.l.company).replace(/'/g, "\\'") + '\');return false">Re-assign</a></td><td class="r">' + (x.d == null ? '—' : x.d) + '</td></tr>'; }).join('') + '</tbody></table>' + (PC.lanes.reply.length > 10 ? '<button class="x-btn" style="margin-top:10px" onclick="dashGoPipe(\'reply\')">See all ' + PC.lanes.reply.length + ' in Pipeline</button>' : '') : '<div class="x-empty">No reply is waiting.</div>') + '</div>' +
     '<div class="x-panel"><h3>Latest emails sent</h3><div class="x-sub">Newest first.</div>' + (recent.length ? '<table class="x-tbl"><thead><tr><th>Company</th><th>Sent by</th><th>When</th></tr></thead><tbody>' + recent.map(e => '<tr class="row" data-k="' + escH(e.mk) + '" onclick="lOpen(this.getAttribute(\'data-k\'))"><td><b>' + escH(e.company) + nmEN(e.company, e.mk) + '</b></td><td>' + escH(e.by ? senderShow(e.by) : '—') + '</td><td>' + xDate(e.at, true) + '</td></tr>').join('') + '</tbody></table>' : '<div class="x-empty">No dated emails yet.</div>') + '</div></div>';
   h += '<div class="db-foot">A lead belongs to whoever sent its first email. ' + (M.undated ? opPl(M.undated, 'imported email') + ' without a send date count only in All time. ' : '') + 'Replies are logged by hand.</div>';
   el.innerHTML = h;
