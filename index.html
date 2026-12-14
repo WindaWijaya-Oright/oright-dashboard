@@ -2229,6 +2229,7 @@ function n8nGetSafe(path, opt){
   const p = (async () => {
     try {
       const d = await n8nGet(path, { tries:1, ms });
+      if(/^\/hub-queue/.test(path) && !(d && Array.isArray(d.items))) throw new Error('The server sent an empty answer (not a real list). Press Refresh once: it skips the server copy.');
       try { const t = JSON.stringify({ t:Date.now(), d }); if(t.length < 1200000) localStorage.setItem(key, t); } catch(e){}
       return d;
     } catch(e){
