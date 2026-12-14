@@ -2220,6 +2220,29 @@ async function n8nGet(path, opt){
 }
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); } catch(e){} }
+/* Heavy endpoints (the queue): one request at a time per address, no retry on timeout (a retry starts a second heavy run on the server),
+   and the last good answer is kept in the browser, so a slow server shows the saved list with its age instead of an empty page. */
+const _INFL = {};
+function n8nGetSafe(path, opt){
+  if(_INFL[path]) return _INFL[path];
+  const key = 'oright_qcache|' + path.replace(/([?&])fresh=1&?/, '$1').replace(/[?&]$/, ''), ms = (opt && opt.ms) || 150000;
+  const p = (async () => {
+    try {
+      const d = await n8nGet(path, { tries:1, ms });
+      try { const t = JSON.stringify({ t:Date.now(), d }); if(t.length < 1200000) localStorage.setItem(key, t); } catch(e){}
+      return d;
+    } catch(e){
+      let c = null; try { c = JSON.parse(localStorage.getItem(key) || 'null'); } catch(x){}
+      if(c && c.d && Date.now() - c.t < 24 * 3600 * 1000) return Object.assign({}, c.d, { __stale: c.t, __why: e && e.message });
+      throw e;
+    }
+  })();
+  _INFL[path] = p; const done = () => { delete _INFL[path]; }; p.then(done, done); return p;
+}
+function staleNote(d){
+  if(!d || !d.__stale) return '';
+  return '<div class="x-note amber" style="margin-bottom:10px"><b>Showing the list saved at ' + new Date(d.__stale).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) + '.</b> The server is slow right now, so this may be a little out of date. It refreshes by itself when the server answers. Do not press Refresh again and again: each press starts another heavy run.</div>';
+}
 
 /* ---------------- UPLOAD ---------------- */
 const UP = { CHUNK:10, SOFT_MAX:50, HARD_MAX:200, POLL_MS:45000, STALE_MS:3000000, LS:'oright_active_batch' };
@@ -4192,7 +4215,7 @@ async function hubLoad(force){
   const job = async (key, ep, label, opt) => { try { HUB[key] = await n8nGet(ep, opt || { tries:3 }); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
   const fr = u => force ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'fresh=1' : u;   // after our own change, skip the 90 s server cache
   // The queue starts first. If it is slow (over 15 s) the other two start anyway, so a stuck queue can no longer keep Sent and History from opening.
-  const qp = job('queue', fr(hubQueueUrl()), 'the queue', { tries:2, ms:50000 });
+  const qp = (async () => { try { HUB.queue = await n8nGetSafe(fr(hubQueueUrl())); HUB.errs.queue = null; } catch(e){ HUB.queue = null; HUB.errs.queue = { e, ep:hubQueueUrl(), label:'the queue' }; } })();
   await Promise.race([qp, new Promise(r => setTimeout(r, 15000))]);
   hubRender(); fuShow(HUB.tab || 'queue');
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading sent and history…';
@@ -4408,7 +4431,7 @@ async function auLoad(){
   const get = async path => {
     let last = null;
     for(let a = 0; a < 2; a++){
-      try { return await n8nGet(path); } catch(e){ last = e; if(a === 0) await new Promise(r => setTimeout(r, 3000)); }
+      try { return /^\/hub-queue/.test(path) ? await n8nGetSafe(path) : await n8nGet(path); } catch(e){ last = e; if(a === 0 && !/^\/hub-queue/.test(path)) await new Promise(r => setTimeout(r, 3000)); else if(/^\/hub-queue/.test(path)) break; }
     }
     last.path = path; throw last;
   };
@@ -4595,6 +4618,7 @@ function auRender(){
     h += '<div class="x-note amber"><b>Locked.</b> Paste your key to see and change auto-send for each person. Your own key works for your own row, the admin key for everyone. It stays in this browser only.' + (AU.rulesErr ? '<br><span style="color:#b91c1c">' + escH(AU.rulesErr) + '</span>' : '') +
       '<div style="display:flex;gap:8px;margin-top:8px"><input id="auKey" type="password" placeholder="Paste your key" style="padding:7px 9px;border:1px solid var(--border);border-radius:9px;font:inherit;font-size:13px;width:240px" onkeydown="if(event.key===\'Enter\')auSaveKey()"><button class="x-btn p" onclick="auSaveKey()">Unlock</button></div></div>';
   }
+  h += staleNote(AU.q);
   (AU.warn || []).forEach(w => { h += '<div class="x-note amber">' + escH(w) + '</div>'; });
   if(K.test) h += '<div class="x-note blue"><b>Test mode is ON.</b> Auto-send only writes to the test addresses, never to real leads.</div>';
   if(R){
@@ -5278,7 +5302,7 @@ function hubQueueFetch(delay, full){
   clearTimeout(_hqT);
   const seq = ++_hqSeq, c = $x('qfCount'); if(c) c.textContent = 'Loading… can take up to 20 s'; const qb = $x('qBody'); if(qb){ qb.style.opacity = '.35'; qb.style.pointerEvents = 'none'; }
   _hqT = setTimeout(async () => {
-    try { const d = await n8nGet(hubQueueUrl(), { tries:2, ms:50000 }); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
+    try { const d = await n8nGetSafe(hubQueueUrl()); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
     catch(e){ if(seq !== _hqSeq) return; HUB.errs.queue = { e, ep:'/hub-queue', label:'the queue' }; full = true; }
     if(full) hubRender(); else { hubQueueCounts(); hubQueueRows(); }
   }, delay || 0);
@@ -5304,7 +5328,7 @@ function hubDrawQueue(){
   const sel = 'padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;font:inherit;font-size:12.5px';
   const nB = PGF ? PGF.brand : { ALL: items.length, ORIGHT: items.filter(q => HB(q) === 'ORIGHT').length, PRO: items.filter(q => HB(q) === 'PRO').length };
   const bTab = (v, cls, label, n) => '<button class="' + cls + (F.brand === v ? ' on' : '') + '" onclick="hubBrand(\'' + v + '\')">' + (cls === 'o' || cls === 'p' ? '<span class="dot ' + cls + '"></span>' : '') + label + '<span class="n">' + n + '</span></button>';
-  el.innerHTML = '<div class="bseg">' + bTab('', '', 'All brands', nB.ALL) + bTab('ORIGHT', 'o', 'O\'right', nB.ORIGHT) + bTab('PRO', 'p', 'O\'right PRO', nB.PRO) + '</div>' +
+  el.innerHTML = staleNote(HUB.queue) + '<div class="bseg">' + bTab('', '', 'All brands', nB.ALL) + bTab('ORIGHT', 'o', 'O\'right', nB.ORIGHT) + bTab('PRO', 'p', 'O\'right PRO', nB.PRO) + '</div>' +
     '<div class="x-note blue" style="margin-bottom:10px">Every verified lead with a usable email is here, best fit first. Faded rows are below your Fit threshold: still writable, just lower priority. Colour stripe = brand, coloured tag = channel.</div>' +
     '<div class="x-panel" style="margin-bottom:12px;padding:12px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
     '<input id="qfq" placeholder="Search company" value="' + escH(F.q) + '" oninput="hubQFSet(\'q\',this.value)" style="' + sel + ';min-width:170px">' +
