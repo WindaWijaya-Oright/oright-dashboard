@@ -918,6 +918,18 @@ tr.row.br-p td:first-child{box-shadow:inset 4px 0 0 #0D312F;}
 @media(max-width:1000px){.dbm-grid{grid-template-columns:1fr}}
 
 /* lead supply page */
+.ls-h{font-family:'Jost',sans-serif;font-size:19px;letter-spacing:-.2px;font-weight:700;margin:26px 0 12px}
+.ls-add{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.ls-add>section{margin-bottom:0}
+@media(max-width:1100px){.ls-add{grid-template-columns:1fr}}
+.scr-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.scr-pill.on{background:#E3F0DA;color:#2F6B2A}.scr-pill.off{background:#EEF0E8;color:#7A8374}.scr-pill.idle{background:#EEF3F8;color:#2B5C86}
+.db-c summary{cursor:pointer;font-size:11.5px;color:var(--ink-soft);margin-top:4px}
+.db-cl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.db-more summary{cursor:pointer;font-size:12.5px;color:var(--brand);font-weight:600;padding:6px 0}
+.db-ways div.w{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #EEF0E8;font-size:12.5px;color:var(--ink-soft)}
+.db-ways div.w button{flex:none;width:200px}
+.sp-admin{margin-top:14px}.sp-admin summary{cursor:pointer;font-size:12px;color:var(--ink-faint)}
 .sp-upd{font-size:12px;color:var(--ink-faint)}
 .sp-now{display:flex;gap:12px;align-items:center;padding:14px 18px;border-radius:14px;margin-bottom:14px;background:var(--g1);font-size:14px;color:var(--ink)}
 .sp-now.warn{background:#FBF1DC}.sp-now b{font-weight:600}
@@ -1429,8 +1441,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
     </div>
     <div class="nav">
       <div class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')"><span data-i18n="nav_dashboard">Dashboard</span></div>
-      <div class="nav-item" data-page="upload" onclick="showPage('upload')"><span>Add Leads</span></div>
-      <div class="nav-item" data-page="supply" onclick="showPage('supply')"><span>Lead supply</span> <span class="cnt" id="navSupplyDot" style="display:none">!</span></div>
+      <div class="nav-item" data-page="upload" onclick="showPage('upload')"><span>Lead sources</span> <span class="cnt" id="navSupplyDot" style="display:none">!</span></div>
       <div class="nav-item" data-page="leads" onclick="showPage('leads')" style="gap:6px; padding-right:8px;"><span data-i18n="nav_leads">Leads &amp; Companies</span></div>
       <div class="nav-item" data-page="pipeline" onclick="showPage('pipeline')"><span data-i18n="nav_pipeline">Pipeline</span></div>
       <div class="nav-label"><span data-i18n="nav_comm">COMMUNICATION</span></div>
@@ -1480,9 +1491,10 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
     <div class="page" id="page-upload">
       <div class="topbar">
         <div>
-          <h1>Add leads</h1>
-          <p class="desc">Find one company, upload a list, or scan a whole market.</p>
+          <h1>Lead sources</h1>
+          <p class="desc">Where your leads come from, what stage they are in, and how to add more.</p>
         </div>
+        <div style="display:flex;align-items:center;gap:10px"><span class="sp-upd" id="spUpd"></span><button class="btn-secondary" style="flex:none" onclick="supplyLoad(true); osmHistLoad(); dbLoad();">Refresh</button></div>
       </div>
 
       <div id="upRecent" style="display:none; margin-bottom:12px;"></div>
@@ -1504,6 +1516,10 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         <div id="upDone"></div>
       </div>
 
+      <div id="spBody"><div class="x-empty">Loading…</div></div>
+
+      <h2 class="ls-h">Add leads</h2>
+      <div class="ls-add">
       <!-- 1. FIND A COMPANY -->
       <section class="af-hero" id="fnBox">
         <h2>Which company are you looking for?</h2>
@@ -1514,23 +1530,6 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         </form>
         <datalist id="fnCountries"><option>Argentina</option><option>Australia</option><option>Austria</option><option>Bahrain</option><option>Bangladesh</option><option>Belgium</option><option>Brazil</option><option>Cambodia</option><option>Canada</option><option>Chile</option><option>China</option><option>Colombia</option><option>Croatia</option><option>Czech Republic</option><option>Denmark</option><option>Egypt</option><option>Finland</option><option>France</option><option>Germany</option><option>Greece</option><option>Hong Kong</option><option>Hungary</option><option>India</option><option>Indonesia</option><option>Ireland</option><option>Israel</option><option>Italy</option><option>Japan</option><option>Jordan</option><option>Kazakhstan</option><option>Kenya</option><option>Kuwait</option><option>Laos</option><option>Lebanon</option><option>Macau</option><option>Malaysia</option><option>Mexico</option><option>Morocco</option><option>Myanmar</option><option>Nepal</option><option>Netherlands</option><option>New Zealand</option><option>Nigeria</option><option>Norway</option><option>Oman</option><option>Pakistan</option><option>Peru</option><option>Philippines</option><option>Poland</option><option>Portugal</option><option>Qatar</option><option>Romania</option><option>Russia</option><option>Saudi Arabia</option><option>Singapore</option><option>South Africa</option><option>South Korea</option><option>Spain</option><option>Sri Lanka</option><option>Sweden</option><option>Switzerland</option><option>Taiwan</option><option>Thailand</option><option>Turkey</option><option>Ukraine</option><option>United Arab Emirates</option><option>United Kingdom</option><option>United States</option><option>Vietnam</option></datalist>
         <div id="fnOut" aria-live="polite"></div>
-      </section>
-
-      <!-- 1b. OSM FINDER (Salon / Retail) -->
-      <section class="af-card" id="osmBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Maps scraper: find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
-        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick one country. Each run releases up to the number you set (best first: own website, several branches, email on file). Run again for the next batch, or pick another country. Shops with only Instagram are saved for later and are not released yet. Salon = hair salons (O'right PRO). Retail = department stores, cosmetics, perfume and drugstores (O'right).</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select id="osmSrc" class="ld-input" title="Map source. More sources can be added here later." aria-label="Map source"><option value="osm">Map source: OpenStreetMap</option></select>
-          <select id="osmT" class="ld-input" onchange="document.getElementById('osmBrandTag').textContent=this.value==='Retail'?'O\'right':'O\'right PRO';document.getElementById('osmGo').textContent=this.value==='Retail'?'Find retail stores':'Find salons'"><option value="Salon">Salons (PRO)</option><option value="Retail">Retail &amp; department stores (O'right)</option></select>
-          <input id="osmC" class="ld-input" list="fnCountries" placeholder="Country (e.g. Australia or AU)" maxlength="60" style="flex:1;min-width:190px">
-          <input id="osmN" class="ld-input" type="number" min="1" max="500" value="200" style="width:90px" aria-label="How many leads">
-          <select id="osmW" class="ld-input"><option value="tonight">Tonight 18:00 (drip)</option><option value="now">Start now</option></select>
-          <button class="btn-primary" id="osmGo" onclick="osmGo()">Find salons</button>
-        </div>
-        <div id="osmOut" style="margin-top:10px;font-size:12.5px"></div>
-        <div id="osmProg" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:12px"></div>
-        <div id="osmHist" style="margin-top:14px"></div>
       </section>
 
       <!-- 2. UPLOAD A FILE -->
@@ -1550,30 +1549,36 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
         <div id="upPreview" style="display:none;"></div>
       </section>
 
+      </div>
+
+      <h2 class="ls-h">Scrapers</h2>
+      <div id="scrStatus"></div>
+      <!-- 1b. OSM FINDER (Salon / Retail) -->
+      <section class="af-card" id="osmBox">
+        <h3 style="margin:0 0 4px;font-size:15px">Find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick a source, a lead type and one country. The system looks for businesses on the map and releases the best ones as leads first (own website, several branches, email on file). Salons are for O'right PRO; retail stores are for O'right.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select id="osmSrc" class="ld-input" aria-label="Map source"><option value="osm">OpenStreetMap</option><option value="fsq" disabled>Foursquare (not connected yet)</option><option value="overture" disabled>Overture (not connected yet)</option></select>
+          <select id="osmT" class="ld-input" onchange="document.getElementById('osmBrandTag').textContent=this.value==='Retail'?'O\'right':'O\'right PRO';document.getElementById('osmGo').textContent=this.value==='Retail'?'Find retail stores':'Find salons'"><option value="Salon">Salons (PRO)</option><option value="Retail">Retail &amp; department stores (O'right)</option></select>
+          <input id="osmC" class="ld-input" list="fnCountries" placeholder="Country (e.g. Australia or AU)" maxlength="60" style="flex:1;min-width:190px">
+          <input id="osmN" class="ld-input" type="number" min="1" max="500" value="200" style="width:90px" aria-label="How many leads">
+          <select id="osmW" class="ld-input"><option value="tonight">Tonight 18:00 (drip)</option><option value="now">Start now</option></select>
+          <button class="btn-primary" id="osmGo" onclick="osmGo()">Find salons</button>
+        </div>
+        <div id="osmOut" style="margin-top:10px;font-size:12.5px"></div>
+        <div id="osmProg" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:12px"></div>
+        <div id="osmQueue" style="margin-top:12px"></div>
+        <div id="osmHist" style="margin-top:14px"></div>
+      </section>
+
       <!-- 2b. DISTRIBUTOR BRANDS -->
       <section class="af-card" id="dbBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Web scraper: find companies by brand name</h3>
-        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Add a brand name and the system searches every country (except China and Taiwan) for its distributors, a few countries each night, and keeps looping. New companies land in your lead list.</div>
+        <h3 style="margin:0 0 4px;font-size:15px">Distributors by brand name</h3>
+        
         <div id="hubDb"></div>
       </section>
 
-      <!-- 3. SCAN NEW MARKETS (coming soon) -->
-      <section class="af-card af-soon" aria-label="Scan new markets, coming soon">
-        <div class="af-card-head">
-          <h2>Scan new markets</h2>
-          <span class="af-badge">Coming soon</span>
-        </div>
-        <div class="af-soon-body" inert>
-          <div class="af-chips"><span>Australia</span><span>Canada</span><span>Singapore</span><span>United Kingdom</span><span>United Arab Emirates</span><span class="add">+ Add market</span></div>
-          <div class="af-soon-row">
-            <div class="af-switch"><i></i></div>
-            <span>Scan every day at <b>06:00</b> Taiwan time</span>
-            <button class="btn-secondary" tabindex="-1">Scan now</button>
           </div>
-        </div>
-        <p class="af-soon-note">New leads will be waiting for your review every morning.</p>
-      </section>
-    </div>
 
     <div class="page" id="page-leads">
       <div class="topbar">
@@ -1654,17 +1659,6 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
     <!-- ============ PAGE : PIPELINE (deal stage, distinct from Outreach Hub) ============ -->
         <!-- ============ PAGE : PIPELINE (v4) ============ -->
-    <div class="page" id="page-supply">
-      <div class="topbar">
-        <div>
-          <h1>Lead supply</h1>
-          <p class="desc">What is happening in the system right now: where new leads come from, and where every lead is in the process.</p>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px"><span class="sp-upd" id="spUpd"></span><button class="btn-secondary" style="flex:none" onclick="supplyLoad(true)">Refresh</button></div>
-      </div>
-      <div id="spBody"><div class="x-empty">Loading…</div></div>
-    </div>
-
     <div class="page" id="page-pipeline">
       <div class="topbar">
         <div>
@@ -2132,8 +2126,7 @@ function showPage(name){
   if(name==='dashboard') loadDashboard();
   if(name==='outreach') hubLoad();
   if(name==='leads') loadLeads();
-  if(name==='upload'){ upResume(); upFillSources(); osmResume(); dbLoad(); }
-  if(name==='supply') supplyOpen(); else supplyClose();
+  if(name==='upload'){ upResume(); upFillSources(); osmResume(); dbLoad(); supplyOpen(); } else supplyClose();
   if(name==='executive') loadTeamOverview();
   if(name==='pipeline') pipeLoad();
   if(name==='market') loadMarketNews();
@@ -3870,20 +3863,51 @@ function osmRender(){
   osmTickUi();
 }
 function osmOpenBatch(id){ if(typeof upOpenBatch === 'function'){ upWatch.started = null; lsSet(UP.LS, id); upRemember(id); upWatchBegin(id, true); upRenderRecent(); const p = document.getElementById('upProgress'); if(p && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); } }
+function osmTypeLabel(r){ const m = /^\s*\[([a-z_ ]+)\]/i.exec(String((r && r.detail) || '')); if(!m) return ''; return /salon|hair|beauty|barber/i.test(m[1]) ? 'Salons' : 'Retail stores'; }
+/* One table for every automatic source: what is running now, what it found. Sources not connected yet are shown as such, never with made-up numbers. */
+function scrDraw(){
+  const el = $x('scrStatus'); if(!el) return;
+  const runs = SP.runs || [], srcs = SP.srcs || null, C = (SP.ops && SP.ops.config) || null;
+  const on = v => /^true$/i.test(String(v || ''));
+  const cell = (n, k) => srcs && srcs[k] ? opNum(srcs[k][n]) : '–';
+  const pill = (t, c) => '<span class="scr-pill ' + c + '">' + t + '</span>';
+  const live = runs.filter(r => osmActive(r) && !(r.age_sec != null && r.age_sec > 600));
+  let osmStatus, osmDoing;
+  if(live.length){ const r = live[0]; osmStatus = pill('Running now', 'on'); osmDoing = '<b>' + escH(r.country || r.iso) + '</b> · ' + escH(osmTypeLabel(r) || 'businesses') + ' · looking on the map'; }
+  else if(runs.length){ const r = runs[0]; osmStatus = pill(on(C && C.OSM_AUTO_SCRAPE) ? 'On, waiting for the next run' : 'Idle', 'idle');
+    osmDoing = 'Last run ' + escH(twLabel(r.run_at)) + ' · <b>' + escH(r.country || r.iso) + '</b> · ' + escH(osmTypeLabel(r) || 'businesses') + ' · ' + (r.status === 'Done' ? (r.groups + ' businesses found') : (r.status === 'Error' ? 'failed' : 'in progress')); }
+  else { osmStatus = pill('Idle', 'idle'); osmDoing = 'No runs yet.'; }
+  let stock = '';
+  if(C){ let sj = {}; try { sj = JSON.parse(C.OSM_STOCK_JSON || '{}'); } catch(e){} const by = {}; Object.keys(sj).filter(k => k !== '_t').forEach(k => { const ch = k.split('|')[1] || ''; by[ch] = (by[ch] || 0) + (Number(sj[k]) || 0); });
+    const parts = Object.keys(by).filter(Boolean).map(ch => escH(ch) + ' ' + opNum(by[ch])); stock = parts.length ? parts.join(', ') : '0'; } else stock = '–';
+  const regOn = C ? on(C.REG_DRIP_ENABLED) : null;
+  const act = (DB.data && DB.data.brands || []).filter(b => b.active), found = act.reduce((a, b) => a + (b.found || 0), 0), fresh = act.reduce((a, b) => a + (b.fresh || 0), 0);
+  const row = (name, st, doing, td, d7, wait) => '<tr><td><b>' + name + '</b></td><td>' + st + '</td><td>' + doing + '</td><td class="r">' + td + '</td><td class="r">' + d7 + '</td><td>' + wait + '</td></tr>';
+  const soon = pill('Not connected yet', 'off');
+  const rowsH = row('OpenStreetMap', osmStatus, osmDoing, cell('today', 'osm') , cell('d7', 'osm'), stock) +
+    row('Foursquare', soon, 'Will show its runs here once it is switched on.', '–', '–', '–') +
+    row('Overture', soon, 'Will show its runs here once it is switched on.', '–', '–', '–') +
+    row('Distributors by brand name', DB.data ? pill(act.length ? 'Searching' : 'Paused', act.length ? 'on' : 'off') : pill('Loading', 'idle'), DB.data ? (act.length + ' brands · ' + opNum(found) + ' companies found so far, ' + opNum(fresh) + ' new') : 'Loading…', cell('today', 'dist'), cell('d7', 'dist'), '–') +
+    row('Business registry files', regOn === null ? pill('Loading', 'idle') : pill(regOn ? 'On' : 'Off', regOn ? 'on' : 'off'), regOn ? 'Releases a few rows every day from the downloaded registry files.' : 'Switched off.', srcs ? opNum(srcs.reg.today + srcs.regnw.today) : '–', srcs ? opNum(srcs.reg.d7 + srcs.regnw.d7) : '–', '–');
+  const q = C ? String(C.OSM_SCRAPE_QUEUE || '').split(',').map(x => x.trim()).filter(Boolean) : [];
+  el.innerHTML = '<div class="x-panel sp-sec"><h3>What is running</h3><div class="sp-sub">Every automatic source in one place. "Waiting" is what the source found that is not yet released as leads.</div>' +
+    '<table class="sp-tbl"><thead><tr><th>Source</th><th>Status</th><th>What it is doing</th><th class="r">Leads today</th><th class="r">Last 7 days</th><th>Waiting to be released</th></tr></thead><tbody>' + rowsH + '</tbody></table></div>';
+  const oq = $x('osmQueue'); if(oq) oq.innerHTML = q.length ? '<details><summary style="cursor:pointer;font-size:12.5px;color:var(--ink-soft)">Next in line for the map search: ' + q.length + ' country and type pairs, one every few hours</summary><div class="db-cl">' + q.map(x => '<span class="x-pill grey">' + escH(x.replace(/\s+/g, ' ')) + '</span>').join(' ') + '</div></details>' : '';
+}
 async function osmHistLoad(){
   const el = document.getElementById('osmHist'); if(!el) return;
   let runs = [];
   try { const d = await n8nGet('/osm-status'); runs = Array.isArray(d.runs) ? d.runs : []; }
   catch(e){ el.innerHTML = '<div style="font-size:11.5px;color:var(--ink-faint)">Search history is not available yet (' + escH(e.message) + '). It needs the osm-status endpoint from the latest workflow.</div>'; return; }
-  if(!runs.length){ el.innerHTML = '<div style="font-size:11.5px;color:var(--ink-faint)">No salon searches yet. Every run will be listed here, with its result.</div>'; return; }
+  if(!runs.length){ el.innerHTML = '<div style="font-size:11.5px;color:var(--ink-faint)">No map searches yet. Every run will be listed here, with its result.</div>'; return; }
   const rowsH = runs.map(r => {
     const act = osmActive(r), stale = act && r.age_sec != null && r.age_sec > (r.status === 'Searching' ? 600 : 300);
     const badge = r.status === 'Done' ? '<span class="osm-b done">Done</span>' : (r.status === 'Error' ? '<span class="osm-b err">Failed</span>' : (stale ? '<span class="osm-b stale">No update</span>' : '<span class="osm-b run">Running</span>'));
-    const res = r.status === 'Done' ? (r.released + ' sent · ' + r.groups + ' businesses' + (r.left_new ? ' · ' + r.left_new + ' left' : '')) : (r.status === 'Error' ? (r.error || 'error') : escH(r.detail || ''));
+    const res = r.status === 'Done' ? (r.groups + ' businesses found' + (r.left_new ? ' · ' + r.left_new + ' waiting to be released' : '') + (r.released ? ' · ' + r.released + ' released' : '')) : (r.status === 'Error' ? (r.error || 'error') : escH(r.detail || ''));
     const open = r.batch && r.status === 'Done' && r.released > 0 ? '<button class="btn-secondary" style="flex:none;padding:3px 9px;font-size:11px" onclick="osmOpenBatch(\'' + escH(r.batch) + '\')">Pipeline</button> ' : '';
-    return '<tr><td>' + escH(twLabel(r.run_at)) + '</td><td><b>' + escH(r.country || r.iso) + '</b></td><td>' + badge + '</td><td style="color:var(--ink-soft)">' + (r.status === 'Done' ? escH(res) : escH(res).slice(0, 110)) + '</td><td style="text-align:right;white-space:nowrap">' + open + '<button class="btn-secondary" style="flex:none;padding:3px 9px;font-size:11px" onclick="osmWatch(\'' + escH(r.run_id) + '\', false)">Details</button></td></tr>';
+    return '<tr><td>' + escH(twLabel(r.run_at)) + '</td><td>OpenStreetMap</td><td><b>' + escH(r.country || r.iso) + '</b></td><td>' + escH(osmTypeLabel(r)) + '</td><td>' + badge + '</td><td style="color:var(--ink-soft)">' + (r.status === 'Done' ? escH(res) : escH(res).slice(0, 110)) + '</td><td style="text-align:right;white-space:nowrap">' + open + '<button class="btn-secondary" style="flex:none;padding:3px 9px;font-size:11px" onclick="osmWatch(\'' + escH(r.run_id) + '\', false)">Details</button></td></tr>';
   }).join('');
-  el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--ink-faint);text-transform:uppercase;margin-bottom:6px">Search history (Taiwan time)</div><table class="osm-tb"><thead><tr><th>Started</th><th>Country</th><th>Status</th><th>Result</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table>';
+  el.innerHTML = '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--ink-faint);text-transform:uppercase;margin-bottom:6px">Run history (Taiwan time)</div><table class="osm-tb"><thead><tr><th>Started</th><th>Source</th><th>Country</th><th>Lead type</th><th>Status</th><th>Result</th><th></th></tr></thead><tbody>' + rowsH + '</tbody></table>';
 }
 function osmResume(){
   const id = lsGet(OSM_LS);
@@ -5008,30 +5032,44 @@ async function dbLoad(){
   try { const d = await n8nGet('/dist-brands'); if(!d || !Array.isArray(d.brands)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); DB.data = d; DB.err = null; } catch(e){ DB.err = e; }
   dbRender();
 }
+function dbCountries(b){
+  const cs = Array.isArray(b.countries) ? b.countries : null; if(!cs || !cs.length) return '';
+  const hit = cs.filter(c => c.found > 0).sort((a, z) => z.found - a.found), none = cs.length - hit.length;
+  if(!hit.length) return '<div style="font-size:11.5px;color:var(--ink-faint);margin-top:4px">Nothing found yet in the ' + cs.length + ' countries searched.</div>';
+  const first = hit.slice(0, 4).map(c => escH(c.c) + ' ' + c.found).join(', ');
+  return '<details class="db-c"><summary>Found in ' + hit.length + (hit.length === 1 ? ' country: ' : ' countries: ') + first + (hit.length > 4 ? ', …' : '') + '</summary><div class="db-cl">' +
+    hit.map(c => '<span class="x-pill grey">' + escH(c.c) + ' · ' + c.found + (c.fresh ? ' (' + c.fresh + ' new)' : '') + '</span>').join(' ') + '</div>' +
+    (none > 0 ? '<div style="font-size:11.5px;color:var(--ink-faint);margin-top:6px">Searched ' + none + ' more with nothing found.</div>' : '') + '</details>';
+}
 function dbRender(){
   const box = $x('hubDb'); if(!box) return;
   if(DB.err && !DB.data){ box.innerHTML = xErrBox('distributor brands', '/dist-brands', DB.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="dbLoad()">Try again</button>'; return; }
   const T = (DB.data && DB.data.total_countries) || 179, list = (DB.data && DB.data.brands) || [];
+  const dis = DB.busy ? 'disabled ' : '', bs = 'flex:none;width:auto;padding:5px 10px;font-size:12px';
   const rows = list.filter(b => b.brand).map(b => {
     const pct = Math.min(100, Math.round(b.done / T * 100)), q = b.brand.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return '<tr><td><b>' + escH(b.brand) + '</b></td><td>' + (b.active ? '<span class="x-pill green">Searching</span>' : '<span class="x-pill grey">Paused</span>') + '</td>' +
-      '<td style="min-width:150px"><div style="height:8px;background:#EEF0E8;border-radius:4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--brand)"></div></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">' + b.done + ' of ' + T + ' countries searched</div></td>' +
+      '<td style="min-width:190px"><div style="height:8px;background:#EEF0E8;border-radius:4px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--brand)"></div></div><div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px">' + b.done + ' of ' + T + ' countries searched</div>' + dbCountries(b) + '</td>' +
       '<td>' + b.found + ' companies found, <b>' + b.fresh + '</b> new</td><td style="font-size:12px;color:var(--ink-soft)">' + (b.last ? escH(String(b.last).slice(0, 10)) : 'not yet') + '</td>' +
-      '<td class="r" style="white-space:nowrap"><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'' + (b.active ? 'pause' : 'activate') + '\',\'' + q + '\')">' + (b.active ? 'Pause' : 'Resume') + '</button> <button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAct(\'remove\',\'' + q + '\')">Remove</button></td></tr>';
+      '<td class="r" style="white-space:nowrap"><button class="btn-secondary" style="' + bs + '" ' + dis + 'onclick="dbAct(\'' + (b.active ? 'pause' : 'activate') + '\',\'' + q + '\')">' + (b.active ? 'Pause' : 'Resume') + '</button> <button class="btn-secondary" style="' + bs + '" ' + dis + 'onclick="dbAct(\'remove\',\'' + q + '\')">Remove</button></td></tr>';
   }).join('');
   const sugL = (DB.data && DB.data.suggested) || [];
-  const sug = sugL.length ? '<div class="x-panel" style="margin:12px 0 0"><div style="font-weight:600;font-size:13px;margin-bottom:4px">Suggested brands from your own distributors</div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px;line-height:1.5">These professional hair brands show up often in the product lists of distributors already in Leads. Add one and the scraper looks for its distributors in every country. Nothing is searched until you add it.</div>' +
-    sugL.map(b => { const q = b.brand.replace(/\\/g, '\\\\').replace(/'/g, "\\'"); return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #EEF0E8"><div style="flex:1"><b>' + escH(b.brand) + '</b> <span style="font-size:12px;color:var(--ink-soft)">' + escH(b.info || '') + '</span></div><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbSug(\'activate\',\'' + q + '\')">Add to search</button><button class="btn-secondary" style="flex:none;width:auto;padding:5px 10px;font-size:12px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbSug(\'remove\',\'' + q + '\')">Dismiss</button></div>'; }).join('') + '</div>' : '';
-  const lanes = '<div style="margin:10px 0 4px;font-size:12px;color:var(--ink-soft)">Other ways the system finds distributors (they also run by themselves every night):</div><div class="li-bar" style="margin-bottom:6px">' +
-    '<button class="li-chip" onclick="dbLane(\'local\')" title="Searches in the local language of each country (German, French, Spanish, Arabic, Japanese and more)">Local-language search now</button>' +
-    '<button class="li-chip" onclick="dbLane(\'assoc\')" title="Reads trade association member directories per country">Associations now</button>' +
-    '<button class="li-chip" onclick="dbLane(\'fair\')" title="Reads exhibitor lists of big beauty trade fairs">Trade fairs now</button>' +
-    '<button class="li-chip" onclick="dbSnow()" title="Looks at the brands your distributors already carry and suggests new brands to search">Find more brands</button></div>';
-  box.innerHTML = '<div class="li-note">Add the brands whose distributors you want to find. The scraper searches each brand in every country except China and Taiwan, a few countries every hour overnight (Taiwan time), and starts again from the top when it reaches the end. New companies appear in Leads as <b>Distributor</b>. Pausing keeps the history; Remove hides the brand.</div>' +
-    '<div class="li-bar"><input class="ld-input" id="dbName" style="max-width:300px" placeholder="Brand name, e.g. Kevin Murphy" onkeydown="if(event.key===\'Enter\')dbAdd()"><button class="btn-primary" style="flex:none;width:auto;padding:8px 16px" ' + (DB.busy ? 'disabled ' : '') + 'onclick="dbAdd()">Add brand</button>' +
+  const sugRow = b => { const q = b.brand.replace(/\\/g, '\\\\').replace(/'/g, "\\'"); return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #EEF0E8"><div style="flex:1"><b>' + escH(b.brand) + '</b> <span style="font-size:12px;color:var(--ink-soft)">' + escH(b.info || '') + '</span></div><button class="btn-secondary" style="' + bs + '" ' + dis + 'onclick="dbSug(\'activate\',\'' + q + '\')">Add to search</button><button class="btn-secondary" style="' + bs + '" ' + dis + 'onclick="dbSug(\'remove\',\'' + q + '\')">Dismiss</button></div>'; };
+  const sug = sugL.length ? '<div class="x-panel" style="margin:12px 0 0"><div style="font-weight:600;font-size:13px;margin-bottom:4px">Brands your own distributors carry</div><div style="font-size:12px;color:var(--ink-soft);margin-bottom:6px;line-height:1.5">Add one and the system looks for its distributors in every country. Nothing is searched until you add it.</div>' +
+    sugL.slice(0, 5).map(sugRow).join('') + (sugL.length > 5 ? '<details class="db-more"><summary>Show ' + (sugL.length - 5) + ' more</summary>' + sugL.slice(5).map(sugRow).join('') + '</details>' : '') + '</div>' : '';
+  const way = (label, what, fn) => '<div class="w"><button class="li-chip" onclick="' + fn + '">' + label + '</button><span>' + what + '</span></div>';
+  const lanes = '<details class="db-more db-ways" style="margin:8px 0 4px"><summary>More ways to find distributors (they also run by themselves every night)</summary>' +
+    way('Search in local languages', 'Looks for distributors using each country\'s own language (German, French, Spanish, Arabic, Japanese and more).', "dbLane('local')") +
+    way('Search trade associations', 'Reads the member lists of hair and beauty trade associations, country by country.', "dbLane('assoc')") +
+    way('Search trade fair lists', 'Reads the exhibitor lists of big beauty trade fairs.', "dbLane('fair')") +
+    way('Suggest new brands', 'Looks at the brands your distributors already carry and suggests brands to add.', 'dbSnow()') + '</details>';
+  box.innerHTML = '<div class="li-note">Add a brand. The system searches for its distributors in every country except China and Taiwan, a few countries every hour overnight (Taiwan time), then starts again. Companies it finds appear in Leads as <b>Distributor</b>.</div>' +
+    '<div class="li-bar"><input class="ld-input" id="dbName" style="max-width:300px" placeholder="Brand name, e.g. Kevin Murphy" onkeydown="if(event.key===\'Enter\')dbAdd()"><button class="btn-primary" style="flex:none;width:auto;padding:8px 16px" ' + dis + 'onclick="dbAdd()">Add brand</button>' +
     '<button class="li-chip" onclick="dbRun()" title="Searches 12 brand and country pairs now instead of waiting for the next hourly run">Search now</button><button class="li-chip" onclick="dbLoad()">Reload</button></div>' +
-    (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') + lanes + sug +
-    (rows ? '<div class="x-panel" style="padding:0;overflow:auto"><table class="x-tbl"><thead><tr><th>Brand</th><th>Status</th><th>Progress</th><th>Result</th><th>Last search</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">No brands yet. Add the first one above.</div>');
+    (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') +
+    (rows ? '<div class="x-panel" style="padding:0;overflow:auto;margin-top:10px"><table class="x-tbl"><thead><tr><th>Brand</th><th>Status</th><th>Progress and countries</th><th>Result</th><th>Last search</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">No brands yet. Add the first one above.</div>') +
+    sug + lanes;
+  if(typeof scrDraw === 'function') scrDraw();
 }
 async function dbAdd(){
   const el = $x('dbName'), v = (el && el.value || '').trim(); if(!v){ showToast('Type a brand name first'); return; }
@@ -7589,12 +7627,13 @@ async function supplyLoad(force){
     if(b.status === 'fulfilled') SP.runs = b.value.runs || []; 
     SP.at = new Date();
   } catch(e){ SP.err = e.message; }
-  SP.busy = false; supplyDraw();
+  SP.busy = false; supplyDraw(); scrDraw();
 }
 function supplyDraw(){
   const body = $x('spBody'); if(!body) return;
   if(!SP.leads.length){ body.innerHTML = SP.err ? '<div class="x-err">' + escH(SP.err) + '</div>' : '<div class="x-empty">No leads yet.</div>'; return; }
   const L = SP.leads, now = Date.now(), today = spDay(now), srcs = {};
+  SP.srcs = srcs;
   SP_SRC.forEach(s => { srcs[s[0]] = { today:0, yest:0, d7:0, last:NaN, byDay:{} }; });
   const yday = spDay(now - 86400000);
   L.forEach(l => {
@@ -7691,7 +7730,8 @@ function supplyDraw(){
   const R = (SP.runs || []).slice(0, 10), rc = s => /^done$/i.test(s) ? 'ok' : (/err|fail/i.test(s) ? 'err' : 'run');
   const runTbl = '<div class="x-panel sp-sec"><h3>Map scraper runs (OSM)</h3><div class="sp-sub">The scraper only fills the stock of candidate businesses. A separate drip releases a few of them as leads, all day.</div>' + (R.length ? '<table class="sp-tbl"><thead><tr><th>Started</th><th>Country</th><th>Status</th><th>What it did</th><th>New candidates</th><th>Still in stock</th></tr></thead><tbody>' + R.map(r => '<tr><td>' + escH(twLabel(r.run_at)) + '</td><td>' + escH(r.country || r.iso || '') + '</td><td class="' + rc(r.status) + '">' + escH(r.status || '') + (r.error ? '<div style="font-weight:400;color:var(--ink-faint)">' + escH(String(r.error).slice(0, 120)) + '</div>' : '') + '</td><td>' + escH(r.detail || '') + '</td><td>' + opNum(r.new_candidates) + '</td><td>' + opNum(r.left_new) + '</td></tr>').join('') + '</tbody></table>' : '<div class="x-empty">No scraper run recorded yet.</div>') + '</div>';
   const foot = '<div class="sp-note">This page reads the lead pool and the scraper log every 30 seconds while it is open. It does not yet show: businesses that are still in the inbox before cleaning, or how many registry rows are left.</div>';
-  body.innerHTML = head + stages + '<div style="height:14px"></div>' + swHtml + stockHtml + srcTbl + hist + attHtml + wfHtml + runTbl + foot;
+  const adminHtml = lsGet('oright_admin_token') && wfHtml ? '<details class="sp-admin"><summary>For the admin: technical status of the automatic jobs</summary>' + wfHtml + '</details>' : '';
+  body.innerHTML = head + stages + '<div style="height:14px"></div>' + attHtml + adminHtml;
   $x('spUpd').textContent = 'Updated ' + SP.at.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
   const dot = $x('navSupplyDot'); if(dot) dot.style.display = (st.apBad + st.enBad + st.verifyBad) > 0 || quiet ? '' : 'none';
 }
