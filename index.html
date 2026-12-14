@@ -1393,6 +1393,26 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
   .dpanel > div[style*="grid-template-columns"] > div:last-child,.dpanel > div[style*="grid-template-columns"] > button{grid-column:auto;}
   .assign-select{width:100%; min-width:0;}
 }
+
+/* LinkedIn tab: one card per lead */
+.lo-lead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.lo-lead .nm{font-weight:800;font-size:15px;color:var(--ink)}
+.lo-lead a.nm{text-decoration:none;border-bottom:1px dashed var(--ink-faint)}
+.lo-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;background:#EEF2E6;color:var(--ink-soft)}
+.lo-pill.ORIGHT{background:#E4EFE0;color:#2c5a2a}.lo-pill.PRO{background:#E6E3F3;color:#4a3d8f}.lo-pill.warn{background:#FFF3D6;color:#8a5a00}
+.lo-ctx{margin-top:8px;border-left:3px solid var(--border);padding:2px 0 2px 10px;font-size:12.5px;line-height:1.5;color:var(--ink-soft)}
+.lo-ctx b{color:var(--ink)}
+.lo-ctx .row{margin:2px 0}
+.lo-alert{margin-top:8px;border:1px solid #f0b8b2;background:#fdecea;color:#8e1d12;border-radius:10px;padding:7px 10px;font-size:12.5px;font-weight:600}
+.lo-who{margin-top:8px;font-size:13px}
+.lo-who .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;margin-left:6px}
+.lo-who .tag.same{background:#FFF3D6;color:#8a5a00}.lo-who .tag.other{background:#E3EEFB;color:#1b5fa8}
+.lo-bg{margin-top:8px;background:#FAFAF5;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.55;color:var(--ink)}
+.lo-bg .f{margin-top:5px;color:var(--ink-soft)}.lo-bg .f b{color:var(--ink)}
+.lo-link{background:none;border:0;padding:0;margin-top:6px;font-size:12px;font-weight:700;color:var(--brand);cursor:pointer;font-family:inherit}
+.lo-flt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.lo-flt select{padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px;background:#fff;font-family:inherit}
+.lo-hidden{font-size:12px;color:var(--ink-faint);margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -1498,7 +1518,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
       <!-- 1b. OSM FINDER (Salon / Retail) -->
       <section class="af-card" id="osmBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
+        <h3 style="margin:0 0 4px;font-size:15px">Maps scraper: find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
         <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick one country. Each run releases up to the number you set (best first: own website, several branches, email on file). Run again for the next batch, or pick another country. Shops with only Instagram are saved for later and are not released yet. Salon = hair salons (O'right PRO). Retail = department stores, cosmetics, perfume and drugstores (O'right).</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select id="osmSrc" class="ld-input" title="Map source. More sources can be added here later." aria-label="Map source"><option value="osm">Map source: OpenStreetMap</option></select>
@@ -1532,7 +1552,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
 
       <!-- 2b. DISTRIBUTOR BRANDS -->
       <section class="af-card" id="dbBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Find distributors for a brand</h3>
+        <h3 style="margin:0 0 4px;font-size:15px">Web scraper: find companies by brand name</h3>
         <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Add a brand name and the system searches every country (except China and Taiwan) for its distributors, a few countries each night, and keeps looping. New companies land in your lead list.</div>
         <div id="hubDb"></div>
       </section>
@@ -1791,7 +1811,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
       <div class="set-page active" id="set-v11"><div id="setV11"></div></div>
 
       <!-- EMAIL PROMPTS (Prompt_API) + FACTS & OFFER (Facts_API), one tab with two sections -->
-      <div class="set-page" id="set-prompts" style="display:none;"><div id="emSet" style="margin-bottom:18px"></div><div id="prSwitch"></div><div id="prRoot"></div><div id="faRoot" style="display:none;"></div></div>
+      <div class="set-page" id="set-prompts" style="display:none;"><div id="emSet" style="margin-bottom:18px"></div><div id="prSwitch"></div><div id="prRoot"></div><div id="faRoot" style="display:none;"></div><div id="liRoot" style="display:none;"></div></div>
 
       <!-- SEARCH KEYWORDS -->
       <div class="set-page" id="set-keywords" style="display:none;">
@@ -3468,11 +3488,12 @@ let PR_SUB = 'prompts';
 function prSubDraw(){
   const sw = document.getElementById('prSwitch'); if(!sw) return;
   const pill = (k, l) => '<div class="fu-pill' + (PR_SUB === k ? ' active' : '') + '" onclick="PR_SUB=\'' + k + '\';prSubDraw()">' + l + '</div>';
-  sw.innerHTML = '<div class="fu-pill-row" style="margin-bottom:6px">' + pill('prompts', 'Email prompts') + pill('facts', 'Facts &amp; Offer') + '</div>' +
-    '<div class="sf-h" style="margin-bottom:12px">' + (PR_SUB === 'facts' ? '<b>What it does:</b> the only facts the email writer may state about each brand, plus the one offer it may make. <b>If you change it:</b> the next emails written use the new text. A wrong fact here ends up in real emails.' : '<b>What it does:</b> the writing instructions for each person and channel. <b>If you change it:</b> the next email written for that person and channel follows the new prompt. Each save keeps the old version.') + '</div>';
+  sw.innerHTML = '<div class="fu-pill-row" style="margin-bottom:6px">' + pill('prompts', 'Email prompts') + pill('facts', 'Facts &amp; Offer') + pill('li', 'LinkedIn prompts') + '</div>' +
+    '<div class="sf-h" style="margin-bottom:12px">' + (PR_SUB === 'li' ? '<b>What it does:</b> the instructions the AI follows when it writes a LinkedIn connection note and first message. <b>If you change it:</b> the next LinkedIn draft uses the new text. Facts come from Facts &amp; Offer, so they are not repeated here. Each save keeps the old version.' : PR_SUB === 'facts' ? '<b>What it does:</b> the only facts the email writer may state about each brand, plus the one offer it may make. <b>If you change it:</b> the next emails written use the new text. A wrong fact here ends up in real emails.' : '<b>What it does:</b> the writing instructions for each person and channel. <b>If you change it:</b> the next email written for that person and channel follows the new prompt. Each save keeps the old version.') + '</div>';
   document.getElementById('prRoot').style.display = PR_SUB === 'prompts' ? '' : 'none';
+  const lr = document.getElementById('liRoot'); if(lr) lr.style.display = PR_SUB === 'li' ? '' : 'none';
   document.getElementById('faRoot').style.display = PR_SUB === 'facts' ? '' : 'none';
-  if(PR_SUB === 'facts') faInit(); else prInit();
+  if(PR_SUB === 'li'){ if(!SET.data) setLoad(); else liPDraw(); } else if(PR_SUB === 'facts') faInit(); else prInit();
 }
 function showSetTab(name){
   document.querySelectorAll('.mi-tab[data-set]').forEach(t=>t.classList.remove('active'));
@@ -4168,12 +4189,14 @@ function lBack(){ if(!recMayClose()) return; $x('xForm').classList.remove('on');
 /* ---------- hub load ---------- */
 async function hubLoad(force){
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading…';
-  const job = async (key, ep, label) => { try { HUB[key] = await n8nGet(ep, { tries:3 }); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
+  const job = async (key, ep, label, opt) => { try { HUB[key] = await n8nGet(ep, opt || { tries:3 }); HUB.errs[key] = null; } catch(e){ HUB[key] = null; HUB.errs[key] = { e, ep, label }; } };
   const fr = u => force ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'fresh=1' : u;   // after our own change, skip the 90 s server cache
-  await job('queue', fr(hubQueueUrl()), 'the queue');   // queue first and on its own: three heavy Sheets reads at once is what tripped the 429 limit
+  // The queue starts first. If it is slow (over 15 s) the other two start anyway, so a stuck queue can no longer keep Sent and History from opening.
+  const qp = job('queue', fr(hubQueueUrl()), 'the queue', { tries:2, ms:50000 });
+  await Promise.race([qp, new Promise(r => setTimeout(r, 15000))]);
   hubRender(); fuShow(HUB.tab || 'queue');
   $x('hubUpdated').innerHTML = '<span class="d"></span> Loading sent and history…';
-  await Promise.all([job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
+  await Promise.all([qp, job('sent', fr('/hub-sent'), 'sent emails'), job('hist', fr('/hub-history'), 'the history')]);
   hubRender(); fuShow(HUB.tab || 'queue');
   hubReplyPoll();
   const bad = Object.keys(HUB.errs).filter(k => HUB.errs[k]).length;
@@ -4751,36 +4774,115 @@ async function loLoad(force){
   const box = $x('hubLi'); if(!box) return;
   if(!LO.data) box.innerHTML = '<div style="color:var(--ink-faint);font-size:13px;padding:8px 2px">Loading…</div>';
   try { const d = await n8nGet('/li-outreach' + (force ? '?refresh=1' : '')); if(!d || !Array.isArray(d.items)) throw new Error('Unexpected answer from the server (no list). Press Reload.'); LO.data = d; LO.err = null; } catch(e){ LO.err = e; }
-  loRender();
+  loRender(); loCtxLoad();
 }
 function loRender(){
   const box = $x('hubLi'); if(!box) return;
   const tog = '<div class="lo-view"><button class="' + (LO.view === 'out' ? 'on' : '') + '" onclick="loView(\'out\')">Outreach</button><button class="' + (LO.view === 'email' ? 'on' : '') + '" onclick="loView(\'email\')">Find email</button></div>';
   if(LO.view === 'email'){ box.innerHTML = tog + '<div id="liBody"></div>'; if(LI.data) liRenderEmail(); else liLoad(); return; }
   if(LO.err && !LO.data){ box.innerHTML = tog + xErrBox('LinkedIn outreach', '/li-outreach', LO.err) + '<button class="btn-secondary" style="flex:none;margin-top:8px" onclick="loLoad()">Try again</button>'; return; }
-  box.innerHTML = tog + '<div class="li-note">Every person found on LinkedIn, per lead. Open the profile, send the connection request on LinkedIn, then press <b>Request sent</b> here. The dashboard sets a follow-up date and shows what is due. One lead can have several people.</div><div class="li-bar" id="loChips"></div><div id="loList"></div>';
+  box.innerHTML = tog + '<div class="li-note">Each card is one lead: who they are, what you already sent them by email, and the person to contact on LinkedIn. Open the profile, send the connection request on LinkedIn, then press <b>Request sent</b> here. The dashboard sets a follow-up date and shows what is due.</div><div class="li-bar" id="loChips"></div><div id="loList"></div>';
   loDraw();
 }
 function loView(v){ LO.view = v; loRender(); }
+/* ---------- lead context for the LinkedIn tab: brand, channel, fit (lead pool), email history (/hub-sent), background (/lead-detail, on request) ---------- */
+LO.f = LO.f || { email:'all', brand:'', channel:'', country:'' }; LO.bg = LO.bg || {}; LO.bgOpen = LO.bgOpen || {}; LO.ctxReady = false; LO.poolN = -1; LO.pool = {};
+const LO_CH_OK = { ORIGHT:['Distributor','Retail','Corporate Gifting','Amenities','OEM'], PRO:['Distributor','Salon'] };
+function loLead(mk){
+  if(LO.poolN !== poolLeads.length){ LO.pool = {}; poolLeads.forEach(l => { if(l && l.Match_Key) LO.pool[l.Match_Key] = l; }); LO.poolN = poolLeads.length; }
+  return LO.pool[mk] || null;
+}
+async function loCtxLoad(){
+  try { await fnEnsurePool(); } catch(e){}
+  try { if(!(HUB.sent && Array.isArray(HUB.sent.rows))){ const sn = await n8nGet('/hub-sent'); if(sn && Array.isArray(sn.rows)) HUB.sent = sn; } } catch(e){}
+  LO.ctxReady = true; if($x('loList')) loDraw();
+}
+const loBrandOf = L => { const b = L ? String(L.Brand || '').toUpperCase() : ''; return b === 'PRO' ? 'PRO' : b === 'ORIGHT' ? 'ORIGHT' : ''; };
+const loBrandName = b => b === 'PRO' ? "O'right PRO" : b === 'ORIGHT' ? "O'right" : '';
+const loWho = v => String(v || '').replace(/([a-z])([A-Z])/g, '$1 $2');
+function loMail(mk){
+  const rows = ((HUB.sent && HUB.sent.rows) || []).filter(r => r.match_key === mk);
+  const sent = rows.filter(r => r.sent_at && r.status !== 'Scheduled' && r.status !== 'Failed').sort((x, y) => String(x.sent_at).localeCompare(String(y.sent_at)));
+  const sched = rows.filter(r => r.status === 'Scheduled').sort((x, y) => String(x.scheduled_at).localeCompare(String(y.scheduled_at)));
+  const rep = rows.filter(r => r.status === 'Replied'), bnc = rows.filter(r => r.status === 'Bounced');
+  const to = {}; sent.concat(sched).forEach(r => { const k = String(r.to_email || '').toLowerCase() || '(not on file)'; const o = to[k] || (to[k] = { email:r.to_email || '', name:r.contact_name || '', n:0 }); o.n++; if(!o.name && r.contact_name) o.name = r.contact_name; });
+  return { sent, sched, rep, bnc, to:Object.values(to), clicks:sent.reduce((a, r) => a + (Number(r.clicks) || 0), 0) };
+}
+function loCtxHtml(it){
+  if(!LO.ctxReady && !(HUB.sent && HUB.sent.rows)) return '<div class="lo-ctx">Loading what we already know about this lead…</div>';
+  const m = loMail(it.match_key); let h = '';
+  if(m.rep.length) h += '<div class="lo-alert">This lead already replied by email' + (m.rep[0].replied_at ? ' on ' + escH(loDay(m.rep[0].replied_at)) : '') + '. Handle it in the email thread, not on LinkedIn.</div>';
+  let rows = '';
+  if(m.sent.length){
+    const f = m.sent[0], l = m.sent[m.sent.length - 1];
+    rows += '<div class="row"><b>Email:</b> ' + m.sent.length + ' sent · first ' + escH(loDay(f.sent_at)) + ' by ' + escH(loWho(f.sent_by) || 'unknown') + (m.sent.length > 1 ? ' · last ' + escH(loDay(l.sent_at)) : '') + (m.clicks ? ' · ' + m.clicks + ' click' + (m.clicks === 1 ? '' : 's') : ' · no clicks') + (m.rep.length ? ' · replied' : ' · no reply yet') + '</div>';
+  } else if(m.sched.length){
+    rows += '<div class="row"><b>Email:</b> not sent yet, first email scheduled for ' + escH(loDay(m.sched[0].scheduled_at)) + ' by ' + escH(loWho(m.sched[0].sent_by) || 'unknown') + '</div>';
+  } else rows += '<div class="row"><b>Email:</b> never emailed</div>';
+  if(m.sent.length && m.sched.length) rows += '<div class="row"><b>Next email:</b> ' + escH(loDay(m.sched[0].scheduled_at)) + ' (scheduled)</div>';
+  if(m.bnc.length) rows += '<div class="row" style="color:#8e1d12"><b>Bounced:</b> ' + m.bnc.length + ' email' + (m.bnc.length === 1 ? '' : 's') + ' did not arrive</div>';
+  if(m.to.length) rows += '<div class="row"><b>Sent to:</b> ' + m.to.slice(0, 3).map(t => escH((t.name ? t.name + ' ' : '') + (t.email ? (t.name ? '(' + t.email + ')' : t.email) : '')).trim()).join(', ') + (m.to.length > 3 ? ' and ' + (m.to.length - 3) + ' more' : '') + '</div>';
+  return h + '<div class="lo-ctx">' + rows + '</div>';
+}
+function loWhoTag(it){
+  const m = loMail(it.match_key), me = String(it.person || '').trim().toLowerCase(); if(!m.to.length || !me) return '';
+  return m.to.some(t => String(t.name || '').trim().toLowerCase() === me) ? '<span class="tag same">You already emailed this person</span>' : (m.to.some(t => t.name) ? '<span class="tag other">Different person from the one you emailed</span>' : '<span class="tag other">Email went to an address with no name</span>');
+}
+async function loBgToggle(mk){
+  LO.bgOpen[mk] = !LO.bgOpen[mk]; loDraw();
+  if(LO.bgOpen[mk] && !LO.bg[mk]){
+    LO.bg[mk] = 'loading'; loDraw();
+    try { const d = await n8nGet('/lead-detail?match_key=' + encodeURIComponent(mk)); LO.bg[mk] = { L:(d && d.lead) || {} }; } catch(e){ LO.bg[mk] = { err:e.message || String(e) }; }
+    loDraw();
+  }
+}
+function loBgHtml(it){
+  const mk = it.match_key; if(!LO.bgOpen[mk]) return '<button class="lo-link" onclick="loBgToggle(\'' + escH(mk).replace(/'/g, "\\'") + '\')">Show company background</button>';
+  const bg = LO.bg[mk], hide = '<button class="lo-link" onclick="loBgToggle(\'' + escH(mk).replace(/'/g, "\\'") + '\')">Hide company background</button>';
+  if(bg === 'loading' || !bg) return '<div class="lo-bg">Loading company background…</div>' + hide;
+  if(bg.err) return '<div class="lo-bg">Could not load the background: ' + escH(bg.err) + '</div>' + hide;
+  const L = bg.L || {}, t = v => String(v == null ? '' : v).trim();
+  const facts = [['Founded', L.Business_Founded_Year], ['Employees', L.Business_Employee_Count], ['Stores', L.Store_Count], ['Sells to', L.Business_Target_Markets], ['Brands carried', L.Business_Brands_Carried], ['Online', L.Online_Channels]].filter(x => t(x[1])).map(x => '<b>' + x[0] + ':</b> ' + escH(t(x[1]))).join(' · ');
+  const desc = t(L.Business_Description);
+  return '<div class="lo-bg">' + (desc ? escH(desc) : 'No company description on file yet for this lead.') + (facts ? '<div class="f">' + facts + '</div>' : '') + '</div>' + hide;
+}
+function loOpts(items, f){ const o = {}; items.forEach(it => { const L = loLead(it.match_key); const v = f === 'country' ? (it.country || (L && L.Country) || '') : L ? (f === 'brand' ? loBrandOf(L) : String(L.Channel || '')) : ''; if(v) o[v] = (o[v] || 0) + 1; }); return Object.keys(o).sort(); }
+function loSet(k, v){ LO.f[k] = v; LO.shown = 60; loDraw(); }
 function loDraw(){
   const items = (LO.data && LO.data.items) || [];
   const cnt = { todo:0, Requested:0, Connected:0, Messaged:0, Replied:0, due:0, all:items.length };
-  items.forEach(it => { if(it.status === 'To_Contact') cnt.todo++; else if(cnt[it.status] != null) cnt[it.status]++; if(loDue(it)) cnt.due++; });
+  const repl = {}; items.forEach(it => { repl[it.match_key] = loMail(it.match_key).rep.length > 0; });
+  items.forEach(it => { if(it.status === 'To_Contact'){ if(!repl[it.match_key]) cnt.todo++; } else if(cnt[it.status] != null) cnt[it.status]++; if(loDue(it)) cnt.due++; });
   const chip = (k, label) => '<button class="li-chip' + (LO.filter === k ? ' on' : '') + '" onclick="loFilter(\'' + k + '\')">' + label + ' · ' + (cnt[k] || 0) + '</button>';
   const chips = $x('loChips'); if(!chips) return;
   chips.innerHTML = chip('due', 'Follow-up due') + chip('todo', 'To contact') + chip('Requested', 'Request sent') + chip('Connected', 'Connected') + chip('Messaged', 'Message sent') + chip('Replied', 'Replied') + chip('all', 'All') +
     '<input class="ld-input li-search" id="loQ" placeholder="Search person or company" value="' + escH(LO.q) + '" oninput="loSearch(this.value)">' +
     '<button class="li-chip" onclick="loLoad(true)" title="Load the latest list from the sheet">Reload</button>';
-  const qq = LO.q.trim().toLowerCase();
-  let rows = items.filter(it => {
-    if(LO.filter === 'due' ? !loDue(it) : LO.filter === 'todo' ? it.status !== 'To_Contact' : LO.filter === 'all' ? false : it.status !== LO.filter) return false;
-    if(qq && (it.person + ' ' + it.lead + ' ' + it.country + ' ' + it.title).toLowerCase().indexOf(qq) < 0) return false;
+  const qq = LO.q.trim().toLowerCase(), F = LO.f;
+  const byStatus = it => LO.filter === 'due' ? loDue(it) : LO.filter === 'todo' ? it.status === 'To_Contact' : LO.filter === 'all' ? true : it.status === LO.filter;
+  const ctxOk = (it, skipEmail) => {
+    const L = loLead(it.match_key);
+    if(F.brand && loBrandOf(L) !== F.brand) return false;
+    if(F.channel && String(L ? L.Channel || '' : '') !== F.channel) return false;
+    if(F.country && (it.country || (L && L.Country) || '') !== F.country) return false;
+    if(skipEmail) return true; const m = loMail(it.match_key);
+    if(F.email === 'never') return !m.sent.length && !m.sched.length;
+    if(F.email === 'emailed') return m.sent.length > 0 && !m.rep.length;
+    if(F.email === 'replied') return m.rep.length > 0;
     return true;
-  });
-  if(LO.filter === 'all') rows = items.filter(it => !qq || (it.person + ' ' + it.lead + ' ' + it.country + ' ' + it.title).toLowerCase().indexOf(qq) >= 0);
+  };
+  const base = items.filter(it => byStatus(it) && (!qq || (it.person + ' ' + it.lead + ' ' + it.country + ' ' + it.title).toLowerCase().indexOf(qq) >= 0) && ctxOk(it, true));
+  const ec = { all:base.length, never:0, emailed:0, replied:0 }; base.forEach(it => { const m = loMail(it.match_key); if(m.rep.length) ec.replied++; else if(m.sent.length) ec.emailed++; else if(!m.sched.length) ec.never++; });
+  let rows = base.filter(it => ctxOk(it, false));
+  let hidden = 0;
+  if(LO.filter === 'todo' && F.email === 'all'){ const keep = rows.filter(it => !repl[it.match_key]); hidden = rows.length - keep.length; rows = keep; }
   rows.sort((a, b) => (loDue(b) - loDue(a)) || String(a.followup_at || '9').localeCompare(String(b.followup_at || '9')) || String(a.lead).localeCompare(String(b.lead)));
+  const sel = (k, label, opts) => '<select onchange="loSet(\'' + k + '\',this.value)"><option value="">' + label + '</option>' + opts.map(o => '<option value="' + escH(o) + '"' + (F[k] === o ? ' selected' : '') + '>' + escH(k === 'brand' ? loBrandName(o) : o) + '</option>').join('') + '</select>';
+  const ech = (k, label) => '<button class="li-chip' + (F.email === k ? ' on' : '') + '" onclick="loSet(\'email\',\'' + k + '\')">' + label + ' · ' + ec[k] + '</button>';
+  let flt = $x('loFlt'); if(!flt){ flt = document.createElement('div'); flt.id = 'loFlt'; flt.className = 'lo-flt'; chips.parentNode.insertBefore(flt, $x('loList')); }
+  flt.innerHTML = '<span style="font-size:12px;font-weight:700;color:var(--ink-faint)">Email history</span>' + ech('all', 'Any') + ech('never', 'Never emailed') + ech('emailed', 'Emailed, no reply') + ech('replied', 'Replied by email') + sel('brand', 'All brands', loOpts(items, 'brand')) + sel('channel', 'All channels', loOpts(items, 'channel')) + sel('country', 'All countries', loOpts(items, 'country'));
   const part = rows.slice(0, LO.shown).map(it => loRow(it));
-  $x('loList').innerHTML = part.length ? part.join('') + (rows.length > LO.shown ? '<button class="btn-secondary" style="flex:none;width:auto;margin:6px 0" onclick="LO.shown+=60;loDraw()">Show more (' + (rows.length - LO.shown) + ' left)</button>' : '') : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">' + (items.length ? 'Nothing in this list.' : 'No LinkedIn people yet.') + '</div>';
+  $x('loList').innerHTML = (hidden ? '<div class="lo-hidden">' + hidden + ' lead' + (hidden === 1 ? '' : 's') + ' that already replied by email ' + (hidden === 1 ? 'is' : 'are') + ' not listed here. Pick "Replied by email" above to see ' + (hidden === 1 ? 'it' : 'them') + '.</div>' : '') + (part.length ? part.join('') + (rows.length > LO.shown ? '<button class="btn-secondary" style="flex:none;width:auto;margin:6px 0" onclick="LO.shown+=60;loDraw()">Show more (' + (rows.length - LO.shown) + ' left)</button>' : '') : '<div class="x-empty">Nothing here with these filters.</div>');
   $x('hubCntLi').innerHTML = cnt.due ? '<b style="color:#b42318">· ' + cnt.due + ' due</b>' : '· ' + cnt.todo;
 }
 function loFilter(k){ LO.filter = k; LO.shown = 60; loDraw(); }
@@ -4791,7 +4893,7 @@ function loParts(draft){
 }
 function loRow(it){
   const id = it.li_id, busy = LO.busy[id], b = busy ? 'disabled ' : '', a = (x, label, cls) => '<button class="' + (cls || 'btn-secondary') + '" ' + b + 'onclick="loAct(\'' + id.replace(/'/g, "\\'") + '\',\'' + x + '\')">' + label + '</button>';
-  const idq = id.replace(/'/g, "\\'");
+  const idq = id.replace(/'/g, "\\'"), mkq = escH(it.match_key).replace(/'/g, "\\'");
   const open = liUrlOk(it.url) ? '<a class="btn-secondary" href="' + escH(it.url) + '" target="_blank" rel="noopener noreferrer">Open LinkedIn ↗</a>' : '';
   const gen = '<button class="btn-secondary" ' + b + 'onclick="loDraft(\'' + idq + '\')">' + (it.draft ? 'Show message' : (busy === 'draft' ? 'Writing…' : 'Write message')) + '</button>';
   let act = open + gen;
@@ -4805,8 +4907,13 @@ function loRow(it){
   const due = loDue(it), fu = it.followup_at && LO_ACTIVE.includes(it.status) ? '<span class="lo-st ' + (due ? 'due' : '') + '">' + (due ? 'Follow up now' : 'Follow up ' + loDay(it.followup_at)) + '</span>' : '';
   const stLabel = { To_Contact:'To contact', Requested:'Request sent', Connected:'Connected', Messaged:'Message sent', Replied:'Replied', Closed:'Closed' }[it.status] || it.status;
   const dr = LO.open[id] && it.draft ? loDraftBox(it) : '';
-  return '<div class="li-row"><div><div class="li-nm">' + escH(it.person || '—') + (it.title ? ' <span style="font-weight:500;color:var(--ink-faint)">· ' + escH(it.title) + '</span>' : '') + '<span class="lo-st ' + it.status + '">' + stLabel + '</span>' + fu + '</div>' +
-    '<div class="li-sub"><a href="#" onclick="lOpen(\'' + escH(it.match_key).replace(/'/g, "\\'") + '\');return false" title="Open this lead: all emails and LinkedIn people">' + escH(it.lead) + '</a>' + (it.country ? ' · ' + escH(it.country) : '') + '</div>' +
+  const L = loLead(it.match_key), br = loBrandOf(L), ch = L ? String(L.Channel || '') : '', bad = br && ch && LO_CH_OK[br].indexOf(ch) < 0, fit = L && L.Fit_Score !== '' && L.Fit_Score != null ? Number(L.Fit_Score) : null;
+  const pills = (br ? '<span class="lo-pill ' + br + '">' + escH(loBrandName(br)) + '</span>' : '') + (ch ? '<span class="lo-pill' + (bad ? ' warn' : '') + '">' + escH(bad ? ch + ' (check channel)' : ch) + '</span>' : '') + (it.country ? '<span class="lo-pill">' + escH(it.country) + '</span>' : '') + (fit != null && isFinite(fit) ? '<span class="lo-pill">Fit ' + fit + '</span>' : '');
+  const site = L && L.Website ? ' <a href="' + escH(/^https?:/i.test(L.Website) ? L.Website : 'https://' + L.Website) + '" target="_blank" rel="noopener noreferrer" style="font-size:12px">website ↗</a>' : '';
+  return '<div class="li-row"><div>' +
+    '<div class="lo-lead"><a class="nm" href="#" onclick="lOpen(\'' + mkq + '\');return false" title="Open this lead: all emails and LinkedIn people">' + escH(it.lead) + '</a>' + pills + '<span class="lo-st ' + it.status + '">' + stLabel + '</span>' + fu + site + '</div>' +
+    loCtxHtml(it) + loBgHtml(it) +
+    '<div class="lo-who">LinkedIn person: <b>' + escH(it.person || '—') + '</b>' + (it.title ? ' <span style="color:var(--ink-faint)">· ' + escH(it.title) + '</span>' : '') + loWhoTag(it) + '</div>' +
     (dates.length ? '<div class="lo-dates">' + dates.join(' · ') + '</div>' : '') + (it.note ? '<div class="lo-dates">Note: ' + escH(it.note) + '</div>' : '') + '</div>' +
     '<div class="li-act">' + act + '</div>' + (LO.errs && LO.errs[id] ? '<div class="li-err">' + escH(LO.errs[id]) + '</div>' : '') + dr + '</div>';
 }
@@ -4824,9 +4931,9 @@ const loBase = it => ({ li_id:it.li_id, match_key:it.match_key, lead:it.lead, co
 async function loDraft(id, again){
   const it = (LO.data.items || []).find(x => x.li_id === id); if(!it || LO.busy[id]) return;
   if(it.draft && !again){ LO.open[id] = 1; loDraw(); return; }
-  const q = ((HUB.queue && HUB.queue.items) || []).find(x => x.match_key === it.match_key) || {};
+  const q = ((HUB.queue && HUB.queue.items) || []).find(x => x.match_key === it.match_key) || {}, pl = loLead(it.match_key) || {};
   LO.busy[id] = 'draft'; delete LO.errs[id]; loDraw();
-  try { const r = await n8nPost('/li-outreach-draft', Object.assign(loBase(it), { channel:q.channel || '', website:q.website || '', sender:(typeof getCurrentUser === 'function' ? getCurrentUser() : 'Winda') })); if(!r || !r.draft) throw new Error('No message came back'); it.draft = r.draft; LO.open[id] = 1; }
+  try { const r = await n8nPost('/li-outreach-draft', Object.assign(loBase(it), { channel:q.channel || pl.Channel || '', brand:loBrandOf(pl) || (String(q.brand || '').toUpperCase() === 'PRO' ? 'PRO' : ''), website:q.website || pl.Website || '', sender:(typeof getCurrentUser === 'function' ? getCurrentUser() : 'Winda') })); if(r && r.error) throw new Error(r.error); if(!r || !r.draft) throw new Error('No message came back'); it.draft = r.draft; LO.open[id] = 1; }
   catch(e){ LO.errs[id] = 'Could not write the message: ' + e.message; }
   delete LO.busy[id]; loDraw();
 }
@@ -5171,7 +5278,7 @@ function hubQueueFetch(delay, full){
   clearTimeout(_hqT);
   const seq = ++_hqSeq, c = $x('qfCount'); if(c) c.textContent = 'Loading… can take up to 20 s'; const qb = $x('qBody'); if(qb){ qb.style.opacity = '.35'; qb.style.pointerEvents = 'none'; }
   _hqT = setTimeout(async () => {
-    try { const d = await n8nGet(hubQueueUrl(), { tries:3 }); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
+    try { const d = await n8nGet(hubQueueUrl(), { tries:2, ms:50000 }); if(seq !== _hqSeq) return; HUB.queue = d; HUB.errs.queue = null; }
     catch(e){ if(seq !== _hqSeq) return; HUB.errs.queue = { e, ep:'/hub-queue', label:'the queue' }; full = true; }
     if(full) hubRender(); else { hubQueueCounts(); hubQueueRows(); }
   }, delay || 0);
@@ -6677,6 +6784,53 @@ async function setMapSave(name){
   const m = {}; document.querySelectorAll(name === 'BRAND_BY_CHANNEL' ? '.bcSel' : '.lmSel').forEach(s => { if(s.value) m[s.getAttribute('data-c')] = s.value; });
   try { const r = await setPost({ action:'map', name, map:m, note:'' }); showToast((r.changed || []).length ? 'Saved' : 'Nothing changed'); await setLoad(); } catch(e){ alert('Not saved:\n' + e.message); }
 }
+
+/* ----- LinkedIn prompts: one base prompt per brand + an optional short angle per channel. Saved as versioned text keys through Hub_Settings. ----- */
+const LI_SEL = { brand:'ORIGHT', key:null, ver:null };
+const LI_BRANDS = [['ORIGHT', "O'right"], ['PRO', "O'right PRO"]];
+const liChKey = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function liPChannels(brand){
+  const seen = {}, out = [];
+  (SET.data.channels || []).forEach(r => { const b = String(r.Brand || '').toUpperCase().replace(/[^A-Z]/g, ''), bb = b === 'PRO' || b === 'ORIGHTPRO' ? 'PRO' : (b === 'ORIGHT' ? 'ORIGHT' : b); if(bb === brand && r.Channel && !seen[r.Channel]){ seen[r.Channel] = 1; out.push(r.Channel); } });
+  return out;
+}
+function liPEntry(key){ const P = (SET.data.prompts && SET.data.prompts.email) || {}; return P[key] || { text:'', version:0, versions:[] }; }
+function liPDraw(){
+  const box = document.getElementById('liRoot'); if(!box) return;
+  if(SET.err){ box.innerHTML = xErrBox('settings', '/hub-settings', SET.err); return; }
+  if(!SET.data){ box.innerHTML = '<div class="x-empty">Loading…</div>'; return; }
+  if(!SET.data.authed){ box.innerHTML = '<div class="x-note amber">The LinkedIn prompts are locked. Open <b>Controls</b> and enter the admin token to unlock them.</div>'; return; }
+  const br = LI_SEL.brand, baseKey = 'LI_PROMPT_' + br, base = liPEntry(baseKey), chans = liPChannels(br);
+  if(!LI_SEL.key) LI_SEL.key = baseKey;
+  const pill = (k, l) => '<div class="fu-pill' + (br === k ? ' active' : '') + '" onclick="LI_SEL.brand=\'' + k + '\';LI_SEL.key=null;LI_SEL.ver=null;liPDraw()">' + l + '</div>';
+  const row = (key, name, sub) => { const e = liPEntry(key); return '<div class="pm-i' + (key === LI_SEL.key ? ' on' : '') + '" onclick="LI_SEL.key=\'' + key + '\';LI_SEL.ver=null;liPDraw()"><b>' + escH(name) + '</b><span>' + (e.text ? 'v' + e.version + ' · ' + e.text.length + ' chars' : '<i>' + sub + '</i>') + '</span></div>'; };
+  const baseSub = br === 'ORIGHT' ? 'built-in default' : 'empty: drafts are held';
+  let list = '<div class="pm-g">Base prompt</div>' + row(baseKey, (br === 'PRO' ? "O'right PRO" : "O'right") + ' base prompt', baseSub) +
+    '<div class="pm-g">Angle per channel (optional)</div>' + (chans.map(c => row('LI_ANGLE_' + br + '_' + liChKey(c), c, 'uses base only')).join('') || '<div class="sf-d" style="padding:4px 10px">No channels for this brand yet.</div>');
+  const k = LI_SEL.key, cur = liPEntry(k), isAngle = /^LI_ANGLE_/.test(k), vers = cur.versions || [];
+  const chName = isAngle ? (chans.find(c => 'LI_ANGLE_' + br + '_' + liChKey(c) === k) || k) : '';
+  const shown = LI_SEL.ver != null ? ((vers.find(v => v.version === LI_SEL.ver) || {}).text || '') : cur.text;
+  let ed = '<h3>' + escH(isAngle ? (br === 'PRO' ? "O'right PRO" : "O'right") + ' · angle for ' + chName : (br === 'PRO' ? "O'right PRO" : "O'right") + ' base prompt') + (cur.version ? ' <span class="x-pill grey">live v' + cur.version + '</span>' : '') + '</h3>';
+  ed += '<div class="x-sub">' + (isAngle ? 'One or two sentences on what matters to this type of company, added on top of the base prompt. Leave it empty to use the base prompt only.' : 'How the AI writes for every ' + (br === 'PRO' ? "O'right PRO" : "O'right") + ' lead. The facts, the output format (connection note under 190 characters, message 350 to 500 characters) and the sign-off are added automatically, so do not repeat them.') + '</div>';
+  if(!isAngle && !cur.text){
+    ed += br === 'ORIGHT' ? '<div class="x-note blue">Nothing saved yet, so the built-in default prompt is used. Write your own and save it to replace the default.</div>'
+      : '<div class="x-note amber">No O\'right PRO prompt yet, so LinkedIn drafts for PRO leads are held. Write one, or start from the O\'right prompt.</div><div class="sf-act"><button class="x-btn" onclick="liPCopyFrom()">Start from the O\'right prompt</button></div>';
+  }
+  ed += '<textarea class="body-textarea" id="liPText" style="min-height:' + (isAngle ? '120' : '300') + 'px" placeholder="' + (isAngle ? 'Optional. Example: retailers care about shelf fit and sell-through.' : '') + '">' + escH(shown) + '</textarea>';
+  if(LI_SEL.ver != null) ed += '<div class="x-note blue">Showing version ' + LI_SEL.ver + '. Saving makes it a new live version.</div>';
+  ed += '<div class="sf-act"><button class="x-btn p" onclick="liPSave()">Save as new version</button>' + (LI_SEL.ver != null ? '<button class="x-btn" onclick="LI_SEL.ver=null;liPDraw()">Back to live</button>' : '') + '</div>';
+  if(vers.length) ed += '<details style="margin-top:12px"><summary>Version history (' + vers.length + ')</summary>' + vers.map(v => '<div class="pm-v"><div><b>v' + v.version + '</b> · ' + xDate(v.at, true) + ' · ' + v.chars + ' chars<div class="sf-h">' + escH(v.note) + '</div></div><div><button class="x-btn" onclick="LI_SEL.ver=' + v.version + ';liPDraw()">View</button> <button class="x-btn" onclick="liPRestore(' + v.version + ')">Restore</button></div></div>').join('') + '</details>';
+  box.innerHTML = '<div class="fu-pill-row" style="margin-bottom:10px">' + pill('ORIGHT', "O'right") + pill('PRO', "O'right PRO") + '</div><div class="x-note blue">One LinkedIn account is used for everyone, so prompts differ by <b>brand</b> and, optionally, by <b>channel</b>, not by person. New channels added in Channel Gate show up here by themselves.</div><div class="pm"><div class="x-panel pm-l">' + list + '</div><div class="x-panel">' + ed + '</div></div>';
+}
+function liPCopyFrom(){ const t = liPEntry('LI_PROMPT_ORIGHT').text; if(!t){ showToast("The O'right prompt is still the built-in default. Write and save it first, then copy it."); return; } document.getElementById('liPText').value = t; }
+async function liPSave(){
+  const k = LI_SEL.key, text = (document.getElementById('liPText').value || '').trim();
+  if(!/^LI_ANGLE_/.test(k) && text.length < 80){ alert('The base prompt needs at least 80 characters.'); return; }
+  const note = prompt('What did you change and why? (saved with the version)', ''); if(note === null) return;
+  try { const r = await setPost({ action:'prompt', key:k, text, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); LI_SEL.ver = null; await setLoad(); }
+  catch(e){ alert('Not saved:\n' + e.message); }
+}
+async function liPRestore(v){ if(!confirm('Restore version ' + v + ' as the live text? It is saved as a new version, nothing is lost.')) return; try { const r = await setPost({ action:'prompt', key:LI_SEL.key, from_version:v, note:'Restore v' + v }); showToast('Restored as v' + r.version); LI_SEL.ver = null; await setLoad(); } catch(e){ alert('Not restored:\n' + e.message); } }
 function setTabPrompts(){
   const lay = SET.data.prompts && SET.data.prompts.email; if(!lay) return '<div class="x-empty">No prompts found.</div>';
   return '<div class="x-note blue">Every email is built in layers: <b>main prompt</b> + <b>brand</b> (O\'right or O\'right PRO) + <b>language</b>. The local language goes on top, English below. Each save is a new version you can restore.</div>' +
@@ -6790,6 +6944,7 @@ function setTabFlow(){
 /* ----- shell ----- */
 function setDraw(){
   try { emDraw(); } catch(e){}
+  try { if(PR_SUB === 'li') liPDraw(); } catch(e){}
   const box = $x('setV11'); if(!box) return;
   if(SET.err){ box.innerHTML = xErrBox('settings', '/hub-settings', SET.err); return; }
   const D = SET.data; if(!D) return;
