@@ -2211,7 +2211,8 @@ async function n8nGet(path, opt){
     const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
     try {
       const res = await fetch(N8N_BASE + path, { cache:'no-store', signal: ac.signal });
-      let data = null; try { data = await res.json(); } catch(e){}
+      let data = null, raw = ''; try { raw = await res.text(); data = JSON.parse(raw); } catch(e){}
+      if(data === null && /^\/hub-/.test(path)) throw new Error('The server replied with HTTP ' + res.status + ' but not with data. Raw reply (' + raw.length + ' characters): ' + (raw.slice(0, 250) || '(empty)'));
       if(!res.ok) throw new Error((data && (data.message || data.error)) || ('HTTP ' + res.status));
       clearTimeout(to); return data || {};
     } catch(e){ clearTimeout(to); last = (e && e.name === 'AbortError') ? new Error('The server took too long to answer. Try again in a minute.') : e; if(a < tries - 1) await new Promise(r => setTimeout(r, 5000 + a * 5000)); }
