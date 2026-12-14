@@ -5322,6 +5322,7 @@ function hubPageSize(v){ HUB.qp.lim = Number(v) || 100; HUB.qp.off = 0; lsSet('o
 function hubBrand(b){ document.querySelectorAll('.bseg button').forEach(x => x.classList.remove('on')); const bt = document.querySelector('.bseg button[onclick="hubBrand(\'' + b + '\')"]'); if(bt) bt.classList.add('on'); hubQF().brand = b; lsSet('oright_hub_brand', b || null); HUB.qp.off = 0; hubQueueFetch(0, true); }
 function hubDrawQueue(){
   const el = $x('hubQueue'); if(HUB.errs.queue){ el.innerHTML = xErrBox('the queue', HUB.errs.queue.ep, HUB.errs.queue.e); return; }
+  if(!HUB.queue){ el.innerHTML = '<div class="x-panel"><div class="x-empty"><b>Loading the queue…</b><br>The first load can take 2 to 3 minutes while the server builds the list. Please do not press Refresh again.</div></div>'; return; }
   const items = (HUB.queue && HUB.queue.items) || [];
   if(!items.length && !(HUB.queue && HUB.queue.page && HUB.queue.total_items)){ el.innerHTML = '<div class="x-panel"><div class="x-empty"><b>No leads to write to right now.</b><br>A lead appears here when it is verified, has a usable contact email, and has not been emailed yet (or a follow-up is due).</div></div>'; return; }
   const PGF = HUB.queue && HUB.queue.page && HUB.queue.page.facets, F = hubQF(), uniq = k => PGF ? (PGF[k] || []) : Array.from(new Set(items.map(q => xClean(q[k])).filter(Boolean))).sort((a, b) => a.localeCompare(b));
