@@ -2223,6 +2223,7 @@ function lsSet(k,v){ try { if(v==null) localStorage.removeItem(k); else localSto
 /* Heavy endpoints (the queue): one request at a time per address, no retry on timeout (a retry starts a second heavy run on the server),
    and the last good answer is kept in the browser, so a slow server shows the saved list with its age instead of an empty page. */
 const _INFL = {};
+try { Object.keys(localStorage).filter(k => k.indexOf('oright_qcache|/hub-queue') === 0).forEach(k => { let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch(e){} if(!v || !v.d || !Array.isArray(v.d.items)) localStorage.removeItem(k); }); } catch(e){}
 function n8nGetSafe(path, opt){
   if(_INFL[path]) return _INFL[path];
   const key = 'oright_qcache|' + path.replace(/([?&])fresh=1&?/, '$1').replace(/[?&]$/, ''), ms = (opt && opt.ms) || 150000;
@@ -2234,7 +2235,7 @@ function n8nGetSafe(path, opt){
       return d;
     } catch(e){
       let c = null; try { c = JSON.parse(localStorage.getItem(key) || 'null'); } catch(x){}
-      if(c && c.d && Date.now() - c.t < 24 * 3600 * 1000) return Object.assign({}, c.d, { __stale: c.t, __why: e && e.message });
+      if(c && c.d && (!/^\/hub-queue/.test(path) || Array.isArray(c.d.items)) && Date.now() - c.t < 24 * 3600 * 1000) return Object.assign({}, c.d, { __stale: c.t, __why: e && e.message });
       throw e;
     }
   })();
@@ -5159,7 +5160,7 @@ function hubRender(){
   $x('hubMode').innerHTML = hubSafetyHTML(Q) + ((Q && Q.test_mode) ? '<div class="x-note amber"><b>TEST MODE.</b> Emails can only be sent to your own office address' + ((Q.test_addresses || []).length ? ' (' + escH(Q.test_addresses.join(', ')) + ')' : '') + '. Sending to real leads is switched on later, after IT opens external sending.</div>' : '');
   $x('hubCntQueue').textContent = Q ? '· ' + (Q.page ? Q.total_items : (Q.items || []).length + (Q.total_items > (Q.items || []).length ? ' of ' + Q.total_items : '')) : ''; $x('hubCntQueue').title = (Q && !Q.page && Q.total_items > (Q.items || []).length) ? ('Only the ' + (Q.items || []).length + ' highest-Fit leads are listed. ' + (Q.total_items - (Q.items || []).length) + ' lower-Fit leads are cut by the list limit (HUB_QUEUE_LIMIT).') : ''; $x('hubCntSent').textContent = S ? '· ' + ((S.rows || []).length) : ''; $x('hubCntHist').textContent = H ? '· ' + ((H.leads || []).length) : '';
   const nc = document.getElementById('navHubCnt'); if(nc){ const n = Q ? (Q.page ? Q.page.ready_count : (Q.items || []).filter(i => !i.below_min).length) : 0; nc.textContent = n; nc.style.display = n ? '' : 'none'; }
-  hubDrawQueue(); hubDrawSent(); hubDrawHist(); hubReplyAlert();
+  [hubDrawQueue, hubDrawSent, hubDrawHist, hubReplyAlert].forEach(fn => { try { fn(); } catch(e){ console.error(fn.name, e); } });   // one section failing to draw must not stop the others or the loading
 }
 /* replies waiting: a lead whose stage is Replied has written back and nobody has logged an answer yet */
 function hubRepliesWaiting(){ const L = (HUB.hist && HUB.hist.leads) || []; return L.filter(l => l.stage === 'Replied'); }
@@ -5396,6 +5397,7 @@ function sfRows(){   // keeps the ORIGINAL index (hubBounce uses it)
 }
 function hubDrawSent(){
   const el = $x('hubSent'); if(HUB.errs.sent){ el.innerHTML = xErrBox('sent emails', HUB.errs.sent.ep, HUB.errs.sent.e); return; }
+  if(!HUB.sent){ el.innerHTML = '<div class="x-empty">Loading sent emails…</div>'; return; }
   const all = HUB.sent.rows || [], F = HUB.sf, view = sfRows(), rows = view.map(v => v.r);
   const T = { sent: rows.filter(isSentRow).length, scheduled: rows.filter(r => r.status === 'Scheduled' || r.status === 'Sending').length, failed: rows.filter(r => r.status === 'Failed').length,
     bounced: rows.filter(r => r.bounced_at).length, replied: rows.filter(r => r.replied_at).length, clicked: rows.filter(r => r.clicks > 0).length };
