@@ -2230,7 +2230,7 @@ function n8nGetSafe(path, opt){
   const p = (async () => {
     try {
       const d = await n8nGet(path, { tries:1, ms });
-      if(/^\/hub-queue/.test(path) && !(d && Array.isArray(d.items))) throw new Error('The server sent an empty answer (not a real list). Press Refresh once: it skips the server copy.');
+      if(/^\/hub-queue/.test(path) && !(d && Array.isArray(d.items))) { let shown = ''; try { shown = JSON.stringify(d); } catch(x){} throw new Error('The server answered, but not with a lead list. What it sent: ' + (shown || '(nothing)').slice(0, 300)); }
       try { const t = JSON.stringify({ t:Date.now(), d }); if(t.length < 1200000) localStorage.setItem(key, t); } catch(e){}
       return d;
     } catch(e){
