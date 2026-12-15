@@ -919,13 +919,13 @@ tr.row.br-p td:first-child{box-shadow:inset 4px 0 0 #0D312F;}
 
 /* lead supply page */
 .ls-h{font-family:'Jost',sans-serif;font-size:19px;letter-spacing:-.2px;font-weight:700;margin:26px 0 12px}
-.ls-add{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+.ls-add{display:flex;flex-direction:column;gap:16px}
 .ls-add>section{margin-bottom:0}
-@media(max-width:1100px){.ls-add{grid-template-columns:1fr}}
 .scr-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
 .scr-pill.on{background:#E3F0DA;color:#2F6B2A}.scr-pill.off{background:#EEF0E8;color:#7A8374}.scr-pill.idle{background:#EEF3F8;color:#2B5C86}
 .db-c summary{cursor:pointer;font-size:11.5px;color:var(--ink-soft);margin-top:4px}
 .db-cl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.db-lane{border-top:1px solid #EEF0E8;padding:6px 0}.db-lane summary{cursor:pointer;font-size:12.5px;color:var(--ink-soft)}
 .db-more summary{cursor:pointer;font-size:12.5px;color:var(--brand);font-weight:600;padding:6px 0}
 .db-ways div.w{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #EEF0E8;font-size:12.5px;color:var(--ink-soft)}
 .db-ways div.w button{flex:none;width:200px}
@@ -1555,15 +1555,15 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
       <div id="scrStatus"></div>
       <!-- 1b. OSM FINDER (Salon / Retail) -->
       <section class="af-card" id="osmBox">
-        <h3 style="margin:0 0 4px;font-size:15px">Find leads on maps <span id="osmBrandTag" style="font-size:11px;font-weight:700;color:var(--ink-faint)">O'right PRO</span></h3>
-        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick a source, a lead type and one country. The system looks for businesses on the map and releases the best ones as leads first (own website, several branches, email on file). Salons are for O'right PRO; retail stores are for O'right.</div>
+        <h3 style="margin:0 0 4px;font-size:15px">Find leads on maps</h3>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.5">Pick a source, a lead type and one country. The system looks for businesses on the map and releases the best ones as leads first (own website, several branches, email on file).</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select id="osmSrc" class="ld-input" aria-label="Map source"><option value="osm">OpenStreetMap</option><option value="fsq" disabled>Foursquare (not connected yet)</option><option value="overture" disabled>Overture (not connected yet)</option></select>
-          <select id="osmT" class="ld-input" onchange="document.getElementById('osmBrandTag').textContent=this.value==='Retail'?'O\'right':'O\'right PRO';document.getElementById('osmGo').textContent=this.value==='Retail'?'Find retail stores':'Find salons'"><option value="Salon">Salons (PRO)</option><option value="Retail">Retail &amp; department stores (O'right)</option></select>
+          <select id="osmT" class="ld-input" aria-label="Lead type"><option value="Salon">Hair salons</option><option value="Retail">Retail &amp; department stores</option></select>
           <input id="osmC" class="ld-input" list="fnCountries" placeholder="Country (e.g. Australia or AU)" maxlength="60" style="flex:1;min-width:190px">
           <input id="osmN" class="ld-input" type="number" min="1" max="500" value="200" style="width:90px" aria-label="How many leads">
           <select id="osmW" class="ld-input"><option value="tonight">Tonight 18:00 (drip)</option><option value="now">Start now</option></select>
-          <button class="btn-primary" id="osmGo" onclick="osmGo()">Find salons</button>
+          <button class="btn-primary" id="osmGo" onclick="osmGo()">Start search</button>
         </div>
         <div id="osmOut" style="margin-top:10px;font-size:12.5px"></div>
         <div id="osmProg" style="display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:12px"></div>
@@ -2453,7 +2453,7 @@ function fnPick(i){
   FN.pick = i >= 0 ? FN.results[i] : null; const r = FN.pick, dom = r ? (r.domain || fnDom(r.url)) : '', have = fnHave(dom);
   const chan = lsGet('oright_fn_chan') || '';
   fnEl('fnOut').innerHTML = '<div class="fn-pick"><div class="site">' + (r ? fnFav(dom, r.title) + '<div class="fn-main"><div class="fn-t">' + escH(dom) + '</div><div class="fn-d"><a href="' + escH(r.url) + '" target="_blank" rel="noopener">Open site</a></div></div>' : '<div class="fn-main"><div class="fn-t">No website yet</div><div class="fn-d">The system will look for it during verification.</div></div>') + '</div>' +
-    (have ? '<div class="up-note warn">This website is already in your leads as “' + escH(have.Name) + '”. Branches with a different city are still accepted; true duplicates are rejected on cleaning.</div>' : '') +
+    (have ? '<div class="up-note warn">This website is already in your leads as “' + escH(dispName(have.Name, have.Match_Key, have.Name_EN)) + '”. Branches with a different city are still accepted; true duplicates are rejected on cleaning.</div>' : '') +
     '<div class="fn-fields"><label>Company name<input class="ld-input" id="fnName" maxlength="120" value="' + escH(FN.q) + '"></label>' +
     '<label>Country (optional)<input class="ld-input" id="fnCountry" list="fnCountries" maxlength="60" value="' + escH(FN.c) + '"></label>' +
     '<label>Channel<select class="ld-input" id="fnChan"><option value="">Choose…</option>' + OFFICIAL_CHANNELS.map(c => '<option' + (c === chan ? ' selected' : '') + '>' + c + '</option>').join('') + '</select></label></div>' +
@@ -2844,7 +2844,7 @@ function renderLeads(){
   if(document.getElementById('lcFilterFlag').value === 'flag') rows = rows.filter(ldChanFlag);
   { const cf = document.getElementById('lcFilterContact').value; if(cf) rows = rows.filter(l => { const st = lcContactState(l); return cf === 'no_email_any' ? (st === 'no_email' || st === 'no_email_li') : st === cf; }); }
   if(minFit) rows = rows.filter(l => (parseInt(l.Fit_Score) || 0) >= minFit);
-  if(q) rows = rows.filter(l => String(l.Name || '').toLowerCase().includes(q));
+  if(q) rows = rows.filter(l => (String(l.Name || '') + ' ' + String(l.Name_EN || '')).toLowerCase().includes(q));
   lcVisible = rows.map(l => l.Match_Key);
   if(!rows.length){ body.innerHTML = '<div style="padding:26px;text-align:center;color:var(--ink-faint);font-size:13px;">' + (lcTab === 'review' ? 'Nothing waiting for review ' : lcTab === 'channel' ? 'No leads are waiting for a channel decision ' : 'No leads match these filters.') + '</div>'; return; }
   const sc = v => (v === '' || v == null || isNaN(Number(v))) ? '<span style="color:var(--ink-faint);">—</span>' : '<span class="fit-tag ' + fitClass(v) + '" style="margin-left:0;">' + escH(v) + '</span>';
@@ -2867,7 +2867,7 @@ async function openLeadDrawer(mk){
   ldCurrent = { mk, lead:null, contacts:[] };
   document.getElementById('ldOverlay').classList.add('open'); document.getElementById('ldDrawer').classList.add('open');
   const l0 = poolLeads.find(l => l.Match_Key === mk) || {};
-  document.getElementById('ldTitle').textContent = l0.Name || mk; document.getElementById('ldSub').textContent = [l0.Channel, l0.City, l0.Country].filter(Boolean).join(' · ');
+  document.getElementById('ldTitle').textContent = dispName(l0.Name, mk, l0.Name_EN); document.getElementById('ldSub').textContent = [l0.Channel, (isNL(l0.City) && l0.City_EN ? l0.City + ' (' + l0.City_EN + ')' : l0.City), l0.Country].filter(Boolean).join(' · ');
   document.getElementById('ldNext').style.display = (lcTab === 'review') ? '' : 'none';
   document.getElementById('ldBody').innerHTML = '<div style="color:var(--ink-faint); font-size:13px;">Loading…</div>';
   try {
@@ -2881,6 +2881,8 @@ const NONLATIN_RE = /[^\u0000-\u024F\u0300-\u036F\u1E00-\u1EFF\u2000-\u206F\u20A
 function isNL(v){ return NONLATIN_RE.test(String(v || '')); }
 const _enIdx = { n:-1, m:{} };
 function nmEN(name, mk, direct){ if(!isNL(name)) return ''; try{ if(direct) return enInline(direct); if(_enIdx.n !== poolLeads.length){ _enIdx.m = {}; poolLeads.forEach(p => { if(p && p.Match_Key && p.Name_EN) _enIdx.m[p.Match_Key] = p.Name_EN; }); _enIdx.n = poolLeads.length; } return enInline(_enIdx.m[mk]); }catch(e){ return ''; } }
+function enName(name, mk, direct){ if(!isNL(name)) return ''; try{ if(direct) return String(direct); if(_enIdx.n !== poolLeads.length){ _enIdx.m = {}; poolLeads.forEach(p => { if(p && p.Match_Key && p.Name_EN) _enIdx.m[p.Match_Key] = p.Name_EN; }); _enIdx.n = poolLeads.length; } return String(_enIdx.m[mk] || ''); }catch(e){ return ''; } }
+function dispName(name, mk, direct){ const nm = name || mk || ''; const en = enName(name, mk, direct); return en ? nm + ' (' + en + ')' : nm; }
 function enOf(L, f){ const o = L && L.Evidence_EN; return (o && typeof o === 'object' && o[f]) ? String(o[f]) : ''; }
 function enTag(txt){ return txt ? '<div class="ld-en"><span class="ld-en-tag">EN</span> ' + escH(txt) + '</div>' : ''; }
 function enInline(txt){ return txt ? ' <span class="ld-en-name">' + escH(txt) + '</span>' : ''; }
@@ -2891,6 +2893,8 @@ function ldLink(u){ u = String(u || '').trim(); return /^https?:\/\//i.test(u) ?
 /* membersihkan nilai dari sheet: kosongkan N/A, buang rujukan sumber [S1] dan bullet */
 function ldClean(v){ v = String(v == null ? '' : v).replace(/\s*\[S\d+\]/g, '').replace(/\s*•\s*/g, ' ').replace(/\s+/g, ' ').trim(); return /^(n\/a|na|null|undefined|unknown|none|-|—)$/i.test(v) ? '' : v; }
 function ldT(v){ return escH(ldClean(v)); }
+function ldTE(L, f){ const v = L && L[f]; return ldT(v) + (isNL(v) ? enInline(enOf(L, f)) : ''); }
+
 const LD_SOCIAL_NAMES = { linkedin:'LinkedIn', facebook:'Facebook', instagram:'Instagram', twitter:'X / Twitter', x:'X / Twitter', youtube:'YouTube', tiktok:'TikTok', pinterest:'Pinterest', whatsapp:'WhatsApp' };
 function ldSocials(raw){
   raw = String(raw || '').trim(); if(!raw) return '';
@@ -2923,7 +2927,7 @@ function ldReason(raw){
   return '<div class="r">' + escH(t) + '</div>' + (cap ? '<div class="ld-cap">Capped: ' + escH(cap) + '</div>' : '') + (code ? '<div class="ld-code" title="Internal score breakdown">Breakdown: ' + escH(code) + '</div>' : '');
 }
 function ldEvidenceHTML(L){
-  const mine = ldKV([['Name', escH(L.Name || '') + (isNL(L.Name) ? enInline(L.Name_EN) : '')], ['Country', escH(L.Country || '')], ['City', ldT(L.City) + (isNL(L.City) ? enInline(L.City_EN) : '')], ['Address', ldT(L.Address) + (isNL(L.Address) ? enInline(L.Address_EN) : '')], ['Industry', ldT(L.Industry)], ['Website', L.Website ? ldLink(L.Website) : ''], ['Source', ldT(L.Source)]]);
+  const mine = ldKV([['Name', escH(L.Name || '') + (isNL(L.Name) ? enInline(L.Name_EN) : '')], ['Country', escH(L.Country || '')], ['City', ldT(L.City) + (isNL(L.City) ? enInline(L.City_EN) : '')], ['Address', ldT(L.Address) + (isNL(L.Address) ? enInline(L.Address_EN) : '')], ['Industry', ldTE(L,'Industry')], ['Website', L.Website ? ldLink(L.Website) : ''], ['Source', ldT(L.Source)]]);
   const sug = L.Suggested_Website && L.Suggested_Website !== L.Website ? ldLink(L.Suggested_Website) : '';
   let found = '';
   if(ldNotFound(L)) found = '<div style="font-size:12.5px; color:var(--amber);">No matching website was found for this company.</div>';
@@ -3003,8 +3007,8 @@ function renderLeadDrawer(){
   let h = ldDecisionHTML(L, status);
   if(status !== 'Needs_Search') h += ldClsHTML(L);
   h += ldScoreHTML(L, status);
-  h += '<div class="ld-sec"><h4>Business information</h4>' + ldKV([['Description', ldT(L.Business_Description)], ['Founded', ldT(L.Business_Founded_Year)], ['Employees', ldT(L.Business_Employee_Count)], ['Target markets', ldT(L.Business_Target_Markets)], ['Brands carried', ldT(L.Business_Brands_Carried)], ['Countries served', ldT(L.Business_Countries_Served)], ['Rooms', ldT(L.Room_Count)], ['Stores', ldT(L.Store_Count)], ['Online channels', ldT(L.Online_Channels)], ['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')], ['ESG signals', ldEsg(L.ESG_Signals)], ['Risk signals', ldEsg(L.Risk_Signals)]]) + '</div>' + enBlock(L);
-  h += '<div class="ld-sec"><h4>Company</h4>' + ldKV([['Website', L.Website ? ldLink(L.Website) : ''], ['Address', ldT(L.Address)], ['Phone', ldT(L.Phone)], ['Industry', ldT(L.Industry)], ['Registry ID', ldT(L.Registry_ID)], ['Source', ldT(L.Source)], ['Notes', ldT(L.Clean_Notes)], ['Duplicate status', L.Dup_Status && L.Dup_Status !== 'New' ? escH(L.Dup_Status + (L.Dup_Of ? ' of ' + L.Dup_Of : '')) : ''], ['Social links', ldSocials(L.Apify_Socials)]]) + ldEditHTML(L) + '</div>';
+  h += '<div class="ld-sec"><h4>Business information</h4>' + ldKV([['Description', ldT(L.Business_Description)], ['Founded', ldT(L.Business_Founded_Year)], ['Employees', ldT(L.Business_Employee_Count)], ['Target markets', ldT(L.Business_Target_Markets)], ['Brands carried', ldTE(L,'Business_Brands_Carried')], ['Countries served', ldT(L.Business_Countries_Served)], ['Rooms', ldT(L.Room_Count)], ['Stores', ldTE(L,'Store_Count')], ['Online channels', ldTE(L,'Online_Channels')], ['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')], ['ESG signals', ldEsg(L.ESG_Signals)], ['Risk signals', ldEsg(L.Risk_Signals)]]) + '</div>' + enBlock(L);
+  h += '<div class="ld-sec"><h4>Company</h4>' + ldKV([['Website', L.Website ? ldLink(L.Website) : ''], ['Address', ldT(L.Address)], ['Phone', ldT(L.Phone)], ['Industry', ldTE(L,'Industry')], ['Registry ID', ldT(L.Registry_ID)], ['Source', ldT(L.Source)], ['Notes', ldT(L.Clean_Notes)], ['Duplicate status', L.Dup_Status && L.Dup_Status !== 'New' ? escH(L.Dup_Status + (L.Dup_Of ? ' of ' + L.Dup_Of : '')) : ''], ['Social links', ldSocials(L.Apify_Socials)]]) + ldEditHTML(L) + '</div>';
   h += '<div class="ld-sec"><h4>Contacts (' + ldCurrent.contacts.length + ')</h4><div id="ldContacts">' + ldContactsHTML() + '</div>' +
     '<div class="ld-find"><button class="btn-secondary" disabled title="Coming soon: will search for people and emails at this company">Find contacts <span class="tag" style="margin-left:4px;">SOON</span></button><span>Automatic search, coming soon</span></div>' +
     '<div style="font-size:11px; letter-spacing:.6px; text-transform:uppercase; color:var(--ink-faint); font-weight:700; margin-top:14px;">Add a contact manually</div>' +
@@ -3603,7 +3607,7 @@ async function testPromptOnSample(){
     const data = await res.json();
     const draft = (data.drafts||[])[0];
     if(!draft){ box.innerHTML = 'No draft returned.'; return; }
-    box.innerHTML = `<b>Preview on ${draft.Name||sample.Match_Key}:</b><br><br><b>Subject:</b> ${draft.emailSubject}<br><br>${(draft.emailBody||'').replace(/\n/g,'<br>')}`;
+    box.innerHTML = `<b>Preview on ${dispName(draft.Name, draft.Match_Key || sample.Match_Key, draft.Name_EN) || sample.Match_Key}:</b><br><br><b>Subject:</b> ${draft.emailSubject}<br><br>${(draft.emailBody||'').replace(/\n/g,'<br>')}`;
   } catch(err){ box.innerHTML = 'Test failed: ' + err.message; }
 }
 
@@ -3863,8 +3867,25 @@ function osmRender(){
   osmTickUi();
 }
 function osmOpenBatch(id){ if(typeof upOpenBatch === 'function'){ upWatch.started = null; lsSet(UP.LS, id); upRemember(id); upWatchBegin(id, true); upRenderRecent(); const p = document.getElementById('upProgress'); if(p && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); } }
-function osmTypeLabel(r){ const m = /^\s*\[([a-z_ ]+)\]/i.exec(String((r && r.detail) || '')); if(!m) return ''; return /salon|hair|beauty|barber/i.test(m[1]) ? 'Salons' : 'Retail stores'; }
+function osmTypeLabel(r){ const m = /^\s*\[([a-z_ ]+)\]/i.exec(String((r && r.detail) || '')); if(!m) return ''; return /salon|hair|beauty|barber/i.test(m[1]) ? 'Hair salons' : 'Retail stores'; }
 /* One table for every automatic source: what is running now, what it found. Sources not connected yet are shown as such, never with made-up numbers. */
+function laneHost(u){ try { return new URL(u).hostname.replace(/^www\./, ''); } catch(e){ return ''; } }
+function laneStat(t){ return ({ OK:'Read', No_Entries:'No companies found', No_Readable_Page:'Page could not be read', No_Page:'No page found' })[t] || String(t || '').replace(/_/g, ' '); }
+function laneDay(d){ const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-GB', { day:'numeric', month:'short', timeZone:'UTC' }) : 'not yet'; }
+const LANE_DEF = [['ASSOC', 'Trade associations', 'country'], ['FAIR', 'Trade fair lists', 'fair'], ['LOCAL', 'Local-language search', 'country']];
+function laneOf(k){ return ((DB.data && DB.data.lanes) || []).filter(x => x.lane === k); }
+function laneBlock(){
+  if(!DB.data || !Array.isArray(DB.data.lanes)) return '';
+  const row = (x, kind) => '<tr><td>' + escH(x.name) + '</td><td>' + (laneHost(x.url) ? escH(laneHost(x.url)) : '<span style="color:var(--ink-faint)">–</span>') + '</td><td>' + escH(laneStat(x.status)) + '</td><td class="r">' + x.found + '</td><td class="r">' + x.fresh + '</td><td>' + escH(laneDay(x.last)) + '</td></tr>';
+  const blocks = LANE_DEF.map(d => {
+    const L = laneOf(d[0]); if(!L.length) return '';
+    const found = L.reduce((a, x) => a + x.found, 0), fresh = L.reduce((a, x) => a + x.fresh, 0);
+    const what = d[2] === 'fair' ? (L.length + ' fairs checked') : (L.length + ' countries checked');
+    return '<details class="db-lane"><summary><b>' + d[1] + '</b> · ' + what + ' · ' + found + ' companies found, ' + fresh + ' new · last read ' + escH(laneDay(L[0].last)) + '</summary>' +
+      '<div style="overflow:auto;max-height:320px"><table class="x-tbl"><thead><tr><th>' + (d[2] === 'fair' ? 'Trade fair' : 'Country') + '</th><th>Page read</th><th>Result</th><th class="r">Found</th><th class="r">New</th><th>Date</th></tr></thead><tbody>' + L.slice(0, 120).map(x => row(x, d[2])).join('') + '</tbody></table></div></details>';
+  }).join('');
+  return blocks ? '<div class="x-panel" style="margin:12px 0 0"><div style="font-weight:600;font-size:13px;margin-bottom:6px">What the automatic searches have read</div>' + blocks + '</div>' : '';
+}
 function scrDraw(){
   const el = $x('scrStatus'); if(!el) return;
   const runs = SP.runs || [], srcs = SP.srcs || null, C = (SP.ops && SP.ops.config) || null;
@@ -3888,6 +3909,7 @@ function scrDraw(){
     row('Foursquare', soon, 'Will show its runs here once it is switched on.', '–', '–', '–') +
     row('Overture', soon, 'Will show its runs here once it is switched on.', '–', '–', '–') +
     row('Distributors by brand name', DB.data ? pill(act.length ? 'Searching' : 'Paused', act.length ? 'on' : 'off') : pill('Loading', 'idle'), DB.data ? (act.length + ' brands · ' + opNum(found) + ' companies found so far, ' + opNum(fresh) + ' new') : 'Loading…', cell('today', 'dist'), cell('d7', 'dist'), '–') +
+    LANE_DEF.map(d => { const L = laneOf(d[0]); const f = L[0]; return row(d[1], DB.data ? pill('Runs every night', 'idle') : pill('Loading', 'idle'), f ? ('Last read <b>' + escH(f.name) + '</b>' + (laneHost(f.url) ? ' (' + escH(laneHost(f.url)) + ')' : '') + ' · ' + escH(laneDay(f.last)) + ' · ' + f.found + ' found, ' + f.fresh + ' new') : (DB.data ? 'No run recorded yet.' : 'Loading…'), '–', '–', '–'); }).join('') +
     row('Business registry files', regOn === null ? pill('Loading', 'idle') : pill(regOn ? 'On' : 'Off', regOn ? 'on' : 'off'), regOn ? 'Releases a few rows every day from the downloaded registry files.' : 'Switched off.', srcs ? opNum(srcs.reg.today + srcs.regnw.today) : '–', srcs ? opNum(srcs.reg.d7 + srcs.regnw.d7) : '–', '–');
   const q = C ? String(C.OSM_SCRAPE_QUEUE || '').split(',').map(x => x.trim()).filter(Boolean) : [];
   el.innerHTML = '<div class="x-panel sp-sec"><h3>What is running</h3><div class="sp-sub">Every automatic source in one place. "Waiting" is what the source found that is not yet released as leads.</div>' +
@@ -4102,7 +4124,7 @@ async function requestGenerate(matchKeys){
 }
 
 function renderDraftInSlideover(draft){
-  document.getElementById('soCompany').textContent = draft.Name || draft.Match_Key;
+  document.getElementById('soCompany').textContent = dispName(draft.Name, draft.Match_Key, draft.Name_EN);
   document.getElementById('soSub').textContent = (draft.Outreach_Type||'Personal') + ' · Follow-up ' + (draft.Next_Follow_Up_Number||1) + ' of 7';
 
   const contactInfoEl = document.getElementById('soContactInfo');
@@ -4263,9 +4285,9 @@ function hubTab(t){
 }
 
 
-/* ---------- FOLLOW-UPS 1 to 7, one setup per tab (To contact = manual, Auto-send = auto). Saved in Hub_Config FOLLOWUP_MANUAL_CFG / FOLLOWUP_AUTO_CFG (JSON), through /hub-settings-save.
+/* ---------- FOLLOW-UPS 2 to 7 (the first email is number 1), one setup per tab (To contact = manual, Auto-send = auto). Saved in Hub_Config FOLLOWUP_MANUAL_CFG / FOLLOWUP_AUTO_CFG (JSON), through /hub-settings-save.
    Hub_Read_API (Build_Queue) decides who is due; Auto_Plan sends the auto ones; the prompt per follow-up is EMAIL_PROMPT.<PERSON>.<CHANNEL>.FU<n> (Settings > Email > Prompts). ---------- */
-const FU_N = 7;
+const FU_N = 6; /* follow-ups are emails 2 to 7: the first email counts as number 1, so 7 emails in total. Key FU<n> = email n+1. */
 const FUC = { loaded:false, busy:false, err:null, cfg:{ manual:null, auto:null }, draft:{ manual:null, auto:null }, legacy:{ max:7, autoMax:1, gap:5, gaps:[], fuAuto:false }, msg:null };
 function fuDefaults(kind){
   const L = FUC.legacy, o = {};
@@ -4273,7 +4295,7 @@ function fuDefaults(kind){
   return o;
 }
 function fuParse(txt){
-  try { const j = JSON.parse(txt || ''); if(!j || typeof j !== 'object') return null; const o = {}; for(let i = 1; i <= FU_N; i++){ const r = j[String(i)] || {}; o[i] = { on: r.on === true, days: Math.max(1, Math.round(Number(r.days)) || 5) }; } return o; } catch(e){ return null; }
+  try { const j = JSON.parse(txt || ''); if(!j || typeof j !== 'object') return null; const o = {}; for(let i = 1; i <= FU_N; i++){ const r = j[String(i)] || {}; o[i] = { on: r.on === true, days: Math.max(1, Math.round(Number(r.days)) || 5) }; } o.extra = !!(j['7'] && j['7'].on === true); return o; } catch(e){ return null; }
 }
 function fuCopy(o){ const c = {}; for(let i = 1; i <= FU_N; i++) c[i] = { on: !!o[i].on, days: o[i].days }; return c; }
 function fuKind(t){ return t === 'auto' ? 'auto' : t === 'queue' ? 'manual' : ''; }
@@ -4298,7 +4320,7 @@ async function fuLoad(){
   FUC.busy = false; fuRender();
 }
 function fuChain(c){ let n = 0; for(let i = 1; i <= FU_N; i++){ if(c[i].on) n++; else break; } return n; }
-function fuDirty(kind){ const a = FUC.draft[kind], b = FUC.cfg[kind]; if(!a) return false; if(!b) return true; for(let i = 1; i <= FU_N; i++){ if(a[i].on !== b[i].on || a[i].days !== b[i].days) return true; } return false; }
+function fuDirty(kind){ const a = FUC.draft[kind], b = FUC.cfg[kind]; if(!a) return false; if(!b) return true; if(b.extra) return true; for(let i = 1; i <= FU_N; i++){ if(a[i].on !== b[i].on || a[i].days !== b[i].days) return true; } return false; }
 function fuToggle(kind, i, on){ FUC.draft[kind][i].on = !!on; FUC.msg = null; fuRender(); }
 function fuDays(kind, i, v){ const n = Math.round(Number(v)); FUC.draft[kind][i].days = isFinite(n) ? Math.min(90, Math.max(1, n)) : 5; FUC.msg = null; fuRender(); }
 function fuReset(kind){ FUC.draft[kind] = fuCopy(FUC.cfg[kind] || fuDefaults(kind)); FUC.msg = null; fuRender(); }
@@ -4311,7 +4333,7 @@ async function fuSave(kind){
   const ser = c => { const o = {}; for(let i = 1; i <= FU_N; i++) o[String(i)] = { on: !!c[i].on, days: c[i].days }; return JSON.stringify(o); };
   const changes = { FOLLOWUP_MANUAL_CFG: ser(m), FOLLOWUP_AUTO_CFG: ser(a), MAX_EMAILS: String(1 + Math.max(nm, na)), AUTO_MAX_EMAIL_NO: String(1 + na), FOLLOWUP_AUTO: na > 0 ? 'TRUE' : 'FALSE' };
   FUC.busy = true; FUC.msg = { c:'blue', t:'Saving…' }; fuRender();
-  try { await setPost({ action:'set', changes, note:'Follow-ups 1 to 7 (' + (kind === 'auto' ? 'Auto-send' : 'To contact') + ' tab)' }); FUC.cfg.manual = fuCopy(m); FUC.cfg.auto = fuCopy(a); FUC.msg = { c:'green', t:'Saved. The next queue refresh and the next Auto-send run use it.' }; showToast('Saved'); }
+  try { await setPost({ action:'set', changes, note:'Follow-ups 2 to 7 (' + (kind === 'auto' ? 'Auto-send' : 'To contact') + ' tab)' }); FUC.cfg.manual = fuCopy(m); FUC.cfg.auto = fuCopy(a); FUC.msg = { c:'green', t:'Saved. The next queue refresh and the next Auto-send run use it.' }; showToast('Saved'); }
   catch(e){ const er = e.errors || {}; FUC.msg = { c:'red', t:'Not saved: ' + (Object.values(er)[0] || e.message || e) }; }
   FUC.busy = false; fuRender();
 }
@@ -4327,12 +4349,13 @@ function fuRender(){
   for(let i = 1; i <= FU_N; i++){
     const r = c[i], dim = stopped; if(!r.on) stopped = true;
     rows += '<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border);' + (dim ? 'opacity:.45;' : '') + '">' +
-      '<label style="display:flex;align-items:center;gap:8px;min-width:150px;font-weight:600;cursor:pointer"><input type="checkbox" ' + (r.on ? 'checked ' : '') + 'onchange="fuToggle(\'' + kind + '\',' + i + ',this.checked)"> Follow-up ' + i + '</label>' +
-      '<span style="font-size:13px;color:var(--ink-soft)">send</span><input type="number" min="1" max="90" value="' + r.days + '" ' + (r.on ? '' : 'disabled ') + 'onchange="fuDays(\'' + kind + '\',' + i + ',this.value)" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"><span style="font-size:13px;color:var(--ink-soft)">days after ' + (i === 1 ? 'the first email' : 'follow-up ' + (i - 1)) + (dim ? ' · will not run, an earlier one is off' : '') + '</span></div>';
+      '<label style="display:flex;align-items:center;gap:8px;min-width:150px;font-weight:600;cursor:pointer"><input type="checkbox" ' + (r.on ? 'checked ' : '') + 'onchange="fuToggle(\'' + kind + '\',' + i + ',this.checked)"> Follow-up ' + (i + 1) + '</label>' +
+      '<span style="font-size:13px;color:var(--ink-soft)">send</span><input type="number" min="1" max="90" value="' + r.days + '" ' + (r.on ? '' : 'disabled ') + 'onchange="fuDays(\'' + kind + '\',' + i + ',this.value)" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"><span style="font-size:13px;color:var(--ink-soft)">days after ' + (i === 1 ? 'the first email' : 'follow-up ' + i) + (dim ? ' · will not run, an earlier one is off' : '') + '</span></div>';
   }
-  const head = n ? 'Follow-ups 1 to ' + n + ' are on' : 'All follow-ups are off';
+  const head = n ? 'Follow-ups 2 to ' + (n + 1) + ' are on' : 'All follow-ups are off';
   box.innerHTML = '<div class="x-panel" style="margin-bottom:12px"><details' + (dirty || !saved ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">' + title + ' <span class="x-pill ' + (n ? 'green' : 'grey') + '" style="margin-left:8px">' + head + '</span>' + (saved ? '' : ' <span class="x-pill amber">not saved yet</span>') + (dirty ? ' <span class="x-pill amber">unsaved changes</span>' : '') + '</summary>' +
     '<div class="x-sub" style="margin:8px 0">' + sub + '</div>' +
+    ((FUC.cfg[kind] && FUC.cfg[kind].extra) ? '<div class="x-note amber">An old follow-up 8 (email 8) is still switched on in the saved setup. The most is 7 emails per lead. Press Save to remove it.</div>' : '') +
     (saved ? '' : '<div class="x-note amber">Nothing saved here yet, so the old rule still applies (up to ' + FUC.legacy.max + ' emails per lead). Press Save to switch to this setup.</div>') +
     rows +
     '<div class="x-note blue" style="margin-top:10px">Each follow-up is written from its own prompt for that person and channel (Settings, Email, Prompts, pick the email in the sequence). If a prompt is empty, that follow-up is held and nothing is sent. Turn a follow-up on after its prompts are filled. If you turn one off, the ones after it stop too.</div>' +
@@ -5068,7 +5091,7 @@ function dbRender(){
     '<button class="li-chip" onclick="dbRun()" title="Searches 12 brand and country pairs now instead of waiting for the next hourly run">Search now</button><button class="li-chip" onclick="dbLoad()">Reload</button></div>' +
     (DB.msg ? '<div class="x-note blue" style="margin-bottom:10px">' + escH(DB.msg) + '</div>' : '') +
     (rows ? '<div class="x-panel" style="padding:0;overflow:auto;margin-top:10px"><table class="x-tbl"><thead><tr><th>Brand</th><th>Status</th><th>Progress and countries</th><th>Result</th><th>Last search</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div style="color:var(--ink-faint);font-size:13px;padding:14px 2px">No brands yet. Add the first one above.</div>') +
-    sug + lanes;
+    laneBlock() + sug + lanes;
   if(typeof scrDraw === 'function') scrDraw();
 }
 async function dbAdd(){
@@ -5695,7 +5718,7 @@ async function dMoveGo(){
 }
 async function dOpenItem(q, email){
   HUB.qItem = q; HUB.draft = null; HUB.testMode = !!(HUB.queue && HUB.queue.test_mode); HUB.testAddr = ((HUB.queue && HUB.queue.test_addresses) || [])[0] || '';
-  $x('dTitle').innerHTML = 'Draft for ' + escH(q.name) + ' <span class="x-pill ' + (q.email_no > 1 ? 'amber' : 'green') + '" style="vertical-align:middle;margin-left:8px">' + (q.email_no > 1 ? 'Follow-up ' + (q.email_no - 1) : 'First email') + '</span>';
+  $x('dTitle').innerHTML = 'Draft for ' + escH(q.name) + ' <span class="x-pill ' + (q.email_no > 1 ? 'amber' : 'green') + '" style="vertical-align:middle;margin-left:8px">' + (q.email_no > 1 ? 'Follow-up ' + q.email_no : 'First email') + '</span>';
   $x('dScores').innerHTML = scoreTile('Fit', q.fit, FIT_BANDS) + scoreTile('ESG', q.esg, ESG_BANDS);
   $x('dSub').textContent = [q.country, q.channel].filter(Boolean).join(' · '); $x('dDossier').innerHTML = xDossier(q.lead, q); dMoveRender(q);
   $x('dFlags').innerHTML = ''; $x('dWc').textContent = ''; $x('dSig').srcdoc = ''; $x('dName').value = ''; $x('dTo').value = ''; $x('dDeliver').innerHTML = ''; $x('dMode').innerHTML = ''; $x('dSubj').value = ''; $x('dBody').value = '';
@@ -5823,7 +5846,7 @@ function xSummaryHTML(ev, L){
   else {
     const due = dOut != null && dOut >= FU_GAP_DAYS && rounds < MAX_EMAILS_UI;
     tone = due ? 'amber' : 'blue';     head = 'Emailed ' + rounds + ' time' + (rounds === 1 ? '' : 's') + ', last ' + (dOut != null ? (dOut === 0 ? 'today' : dOut + ' day' + (dOut === 1 ? '' : 's') + ' ago') : 'on ' + xDate(lastOut.at, true)) + '. No reply' + (lastIn ? ' since' : ' yet') + '.';
-    sub = rounds >= MAX_EMAILS_UI ? 'All ' + MAX_EMAILS_UI + ' emails used. Stop or move to Nurture.' : (due ? 'Follow-up ' + rounds + ' (email ' + (rounds + 1) + ') is due.' : 'Next follow-up is due in ' + Math.max(1, FU_GAP_DAYS - (dOut || 0)) + ' day' + (FU_GAP_DAYS - (dOut || 0) === 1 ? '' : 's') + '.');
+    sub = rounds >= MAX_EMAILS_UI ? 'All ' + MAX_EMAILS_UI + ' emails used. Stop or move to Nurture.' : (due ? 'Follow-up ' + (rounds + 1) + ' is due.' : 'Next follow-up is due in ' + Math.max(1, FU_GAP_DAYS - (dOut || 0)) + ' day' + (FU_GAP_DAYS - (dOut || 0) === 1 ? '' : 's') + '.');
   }
   const cell = (k, v) => '<div><small>' + k + '</small><b>' + v + '</b></div>';
   return '<div class="x-sum ' + tone + '"><div class="v"><span>' + escH(head) + (sub ? '<div style="font-weight:500;font-size:12.5px;color:var(--ink-soft);margin-top:2px">' + escH(sub) + '</div>' : '') + '</span></div>' +
@@ -5835,7 +5858,7 @@ function xThreadHTML(ev){
   let lastSeq = -1;
   return '<div class="x-th">' + em.map(x => {
     let h = '';
-    if(x.dir === 'out' && x.seq !== lastSeq){ lastSeq = x.seq; h += '<div class="rd">' + (x.seq ? (x.seq === 1 ? 'First email' : 'Follow-up ' + (x.seq - 1) + ' · email ' + x.seq) : 'Email') + '</div>'; }
+    if(x.dir === 'out' && x.seq !== lastSeq){ lastSeq = x.seq; h += '<div class="rd">' + (x.seq ? (x.seq === 1 ? 'First email' : 'Follow-up ' + x.seq) : 'Email') + '</div>'; }
     if(x.dir === 'in') h += '<div class="rd">Their reply</div>';
     const warn = x.dir === 'out' && x.state !== 'sent', body = (x.dir === 'in' && x.body_en && String(x.lang || '').toLowerCase() !== 'en') ? 'English translation:\n' + String(x.body_en).trim() : String(x.body || '').trim();
     const clicks = x.dir === 'out' && Object.keys(x.clicks).some(k => x.clicks[k] > 0) ? xClickChips(x.clicks) : '';
@@ -6277,7 +6300,7 @@ function prChoose(brand, person, key){
   const per = inBrand.find(p => p.id === person) || inBrand.find(p => p.id === prMe()) || inBrand[0];
   PR.brand = brand; PR.person = per ? per.id : '';
   const list = per ? prPrompts(per.id) : [];
-  const bk = String(key || '').replace(/\.FU[1-7]$/, ''), fm = /\.FU([1-7])$/.exec(String(key || ''));
+  const bk = String(key || '').replace(/\.FU[1-6]$/, ''), fm = /\.FU([1-6])$/.exec(String(key || ''));
   const k = list.find(p => p.key === bk) || list.find(p => p.exists) || list[0];
   PR.base = k ? k.key : ''; if(fm && k && k.key === bk) PR.fu = Number(fm[1]);
   PR.sel = prKeyFor(PR.base, PR.fu);
@@ -6340,7 +6363,7 @@ async function prPost(body){
 function prSave(){
   const ta = document.getElementById('prText'), note = document.getElementById('prNote');
   if(!ta || PR.busy) return;
-  if(!PR.dirty){ if(PR.fu && !ta.value.trim()){ PR.msg = {c:'blue', t:'Follow-up ' + PR.fu + ' is saved as empty. Nothing is sent for this step until you write a prompt.'}; prRender(); return; } showToast('Nothing to save yet: change the text first.'); return; }
+  if(!PR.dirty){ if(PR.fu && !ta.value.trim()){ PR.msg = {c:'blue', t:'Follow-up ' + (PR.fu + 1) + ' is saved as empty. Nothing is sent for this step until you write a prompt.'}; prRender(); return; } showToast('Nothing to save yet: change the text first.'); return; }
   prPost({ action:'save', key: PR.sel, text: ta.value, note: note ? note.value : '' });
 }
 function prRestore(v){
@@ -6377,9 +6400,9 @@ function prRender(){
   const personRow = (admin ? '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Person</div>' : '<div style="margin:12px 0 4px;font-size:12.5px;font-weight:600">Your prompts</div>') +
     '<div>' + shown.map(p => prPill(escH(p.name), p.id === PR.person, "prSetPerson('" + p.id + "')", admin ? '' : ' <span style="opacity:.7;font-weight:500">· ' + PR_BRAND_LABEL[p.brand] + '</span>')).join('') + '</div>';
   const mine = prPrompts(PR.person);
-  const doneOf = bk => [0,1,2,3,4,5,6,7].filter(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(bk, n)); return pp && pp.exists; }).length;
-  const chips = mine.map(p => prPill(escH(p.label), p.key === PR.base, "prPick('" + p.key + "')", ' <span style="opacity:.75;font-weight:500">· ' + doneOf(p.key) + '/8</span>')).join('');
-  const tree = PR.base ? '<div style="margin:2px 0 12px 16px;border-left:2px solid var(--border);padding-left:16px">' + [0,1,2,3,4,5,6,7].map(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(PR.base, n)), on = n === PR.fu, has = pp && pp.exists; return '<div onclick="prFu(' + n + ')" style="position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 12px;border:1px solid ' + (on ? 'var(--brand)' : 'var(--border)') + ';border-radius:9px;font-size:12.5px;font-weight:600;' + (on ? 'background:var(--brand);color:#fff;' : 'background:#fff;') + '"><span style="position:absolute;left:-18px;top:50%;width:16px;border-top:2px solid var(--border)"></span><span>' + (has ? '●' : '○') + '</span><span>' + (n ? 'Follow-up ' + n : 'First email') + '</span><span style="margin-left:auto;font-weight:500;opacity:.75">' + (has ? 'written' : 'empty') + '</span></div>'; }).join('') + '</div>' : '';
+  const doneOf = bk => [0,1,2,3,4,5,6].filter(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(bk, n)); return pp && pp.exists; }).length;
+  const chips = mine.map(p => prPill(escH(p.label), p.key === PR.base, "prPick('" + p.key + "')", ' <span style="opacity:.75;font-weight:500">· ' + doneOf(p.key) + '/7</span>')).join('');
+  const tree = PR.base ? '<div style="margin:2px 0 12px 16px;border-left:2px solid var(--border);padding-left:16px">' + [0,1,2,3,4,5,6].map(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(PR.base, n)), on = n === PR.fu, has = pp && pp.exists; return '<div onclick="prFu(' + n + ')" style="position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 12px;border:1px solid ' + (on ? 'var(--brand)' : 'var(--border)') + ';border-radius:9px;font-size:12.5px;font-weight:600;' + (on ? 'background:var(--brand);color:#fff;' : 'background:#fff;') + '"><span style="position:absolute;left:-18px;top:50%;width:16px;border-top:2px solid var(--border)"></span><span>' + (has ? '●' : '○') + '</span><span>' + (n ? 'Follow-up ' + (n + 1) : 'First email') + '</span><span style="margin-left:auto;font-weight:500;opacity:.75">' + (has ? 'written' : 'empty') + '</span></div>'; }).join('') + '</div>' : '';
   const hist = (PR.hist || []).map(h => '<div class="hs-r"><div class="hs-h"><b>v' + h.version + '</b><span class="x-pill">' + escH(h.action || 'save') + '</span><span>' + escH(h.by) + '</span><span class="hs-t">' + escH(prFmt(h.at)) + '</span></div>' + (h.note ? '<div class="hs-d">' + escH(h.note) + '</div>' : '') + '<div style="font-size:12px;color:var(--ink-faint)">' + (h.chars || 0).toLocaleString() + ' characters</div><button class="x-btn" onclick="prView(' + h.version + ')">View</button> <button class="x-btn" onclick="prRestore(' + h.version + ')">Restore</button></div>').join('') || '<div class="x-empty">No saved versions yet. The first save keeps a copy of the current prompt as version 1.</div>';
   const per = people.find(p => p.id === PR.person);
   box.innerHTML =
