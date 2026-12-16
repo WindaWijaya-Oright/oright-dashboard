@@ -1610,6 +1610,7 @@ button.ds-leg{cursor:pointer;} button.ds-leg:hover{background:#F2F5EA;} button.d
           <div>
             <div class="field-label" style="margin-top:0;">Channel</div>
             <select class="assign-select" id="lcFilterChannel" onchange="renderLeads()"><option value="">All channels</option></select>
+            <select class="assign-select" id="lcFilterSub" onchange="renderLeads()"><option value="">All sub-channels</option></select>
           </div>
           <div>
             <div class="field-label" style="margin-top:0;">Min Fit Score</div>
@@ -2805,6 +2806,7 @@ function lcFillFilters(){
   fill('lcFilterBatch', 'All batches', uniq('Upload_Batch').reverse());
   fill('lcFilterCountry', 'All countries', uniq('Country'));
   fill('lcFilterChannel', 'All channels', uniq('Channel'));
+  fill('lcFilterSub', 'All sub-channels', uniq('Sub_Channel'));
 }
 function lcInTab(l, tab){
   const rej = REJECTED_SET.includes(l.Data_Status);
@@ -2821,7 +2823,7 @@ function lcSyncTabs(){
   if(nav){ nav.textContent = n; nav.style.display = n ? '' : 'none'; }
 }
 function setLcTab(t){ lcTab = t; lcSyncTabs(); renderLeads(); }
-function resetLcFilters(){ ['lcFilterBatch','lcFilterCountry','lcFilterChannel'].forEach(id => document.getElementById(id).value = ''); document.getElementById('lcFilterFit').value = '0'; document.getElementById('lcFilterFlag').value = ''; document.getElementById('lcFilterContact').value = ''; document.getElementById('lcSearch').value = ''; renderLeads(); }
+function resetLcFilters(){ ['lcFilterBatch','lcFilterCountry','lcFilterChannel','lcFilterSub'].forEach(id => document.getElementById(id).value = ''); document.getElementById('lcFilterFit').value = '0'; document.getElementById('lcFilterFlag').value = ''; document.getElementById('lcFilterContact').value = ''; document.getElementById('lcSearch').value = ''; renderLeads(); }
 // Contact status: a lead without an email is never dropped. It shows "No email yet" and a LinkedIn link when the website had one.
 function lcContactState(l){
   if(l.contacts_count) return 'has_email';
@@ -2844,6 +2846,7 @@ function renderLeads(){
   if(batch) rows = rows.filter(l => l.Upload_Batch === batch);
   if(country) rows = rows.filter(l => l.Country === country);
   if(channel) rows = rows.filter(l => l.Channel === channel);
+  { const sf = document.getElementById('lcFilterSub'); if(sf && sf.value) rows = rows.filter(l => l.Sub_Channel === sf.value); }
   if(document.getElementById('lcFilterFlag').value === 'flag') rows = rows.filter(ldChanFlag);
   { const cf = document.getElementById('lcFilterContact').value; if(cf) rows = rows.filter(l => { const st = lcContactState(l); return cf === 'no_email_any' ? (st === 'no_email' || st === 'no_email_li') : st === cf; }); }
   if(minFit) rows = rows.filter(l => (parseInt(l.Fit_Score) || 0) >= minFit);
@@ -2993,7 +2996,7 @@ function ldChannelHTML(L){
   const tmTxt = { clear:'Clear match', partial:'Partial match', none:'No match' }[tm] || '';
   let rows = [['Current channel', '<b>' + escH(cur || '—') + '</b>']];
   if(tmTxt) rows.push(['Business type fit', escH(tmTxt) + ' <span style="color:var(--ink-faint);">(from scoring)</span>']);
-  if(ldClean(L.Sub_Segment)) rows.push(['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')]);
+  if(ldClean(L.Sub_Segment)) rows.push(['Sub-channel', ldT(L.Sub_Channel)], ['Sub-segment', ldT(L.Sub_Segment).replace(/_/g, ' ')]);
   if(String(L.Human_Verdict || '') === 'AutoChannel') rows.push(['Auto-changed', 'From <b>' + escH(L.Channel_Prev || 'no channel') + '</b> to <b>' + escH(cur) + '</b> based on the website.' + (ldClean(L.Channel_Check_Evidence) ? '<div class="ld-quote" style="margin-top:6px;">“' + ldT(L.Channel_Check_Evidence) + '”</div>' : '')]);
   if(ldChanHeld(L)) rows.push(['Channel to check', (L.Channel_Suggest ? 'The website points to <b>' + escH(L.Channel_Suggest) + '</b>.' : 'The website does not confirm this channel.') + (ldClean(L.Channel_Check_Evidence) ? '<div class="ld-quote" style="margin-top:6px;">“' + ldT(L.Channel_Check_Evidence) + '”</div>' : '')]);
   if(alt) rows.push(['Website suggests', '<b>' + escH(alt) + '</b>' + (ldClean(L.Alt_Channel_Evidence) ? '<div class="ld-quote" style="margin-top:6px;">“' + ldT(L.Alt_Channel_Evidence) + '”</div>' : '')]);
@@ -6530,7 +6533,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['flow','Pipeline (step by step)'],['senders','Senders'],['models','AI models'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['flow','Pipeline (step by step)'],['sub','Sub-channels'],['senders','Senders'],['models','AI models'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -6827,6 +6830,65 @@ async function setRubricStart(){
 }
 async function setRubricSave(){ const note = prompt('What did you change and why?', ''); if(note === null) return; try { const r = await setPost({ action:'rubric', key:rubEff(), text:$x('rubText').value, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ showToast('Not saved: ' + e.message); } }
 async function setRubricRestore(){ const v = $x('rubVer').value; if(!confirm('Restore v' + v + ' as a new version?')) return; try { const r = await setPost({ action:'rubric', key:rubEff(), from_version:v, note:'Restore v' + v }); showToast(r.version ? 'Restored as v' + r.version : 'Already active'); await setLoad(); } catch(e){ showToast('Not restored: ' + e.message); } }
+
+/* ---------- SUB-CHANNELS tab (Settings). Talks to /sub-settings and /sub-settings-save (workflow Sub_Settings_API).
+   The list lives in the Sub_Channels sheet. The scoring rubric of a sub-channel is Scoring_Prompts key FIT_RUBRIC_<CHANNEL>_<SUB>. ---------- */
+const SUB = { data:null, err:null, busy:false, sel:'' };
+async function subLoad(){
+  SUB.busy = true;
+  try { const res = await fetch(N8N_BASE + '/sub-settings?token=' + encodeURIComponent(setTok())); const d = await res.json(); if(!res.ok || d.ok === false) throw new Error((d && d.error) || ('HTTP ' + res.status)); SUB.data = d; SUB.err = null; }
+  catch(e){ SUB.err = e; }
+  SUB.busy = false; setDraw();
+}
+async function subPost(body){
+  const res = await fetch(N8N_BASE + '/sub-settings-save', { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify(Object.assign({ token:setTok() }, body)) });
+  let d = null; try { d = await res.json(); } catch(e){}
+  if(!res.ok || !d || d.ok === false) throw new Error((d && (d.error || d.message)) || ('HTTP ' + res.status));
+  return d;
+}
+function subKeySuffix(n){ return String(n).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function setTabSub(){
+  if(!SUB.data && !SUB.err && !SUB.busy) subLoad();
+  if(SUB.err) return xErrBox('settings', '/sub-settings', SUB.err) + '<button class="x-btn" onclick="SUB.err=null;SUB.data=null;setDraw()">Try again</button>';
+  const D = SUB.data; if(!D) return '<div class="x-empty">Loading sub-channels...</div>';
+  if(!D.authed) return '<div class="x-note red">The admin token was not accepted here. Lock and unlock again.</div>';
+  const list = D.subchannels || []; if(list.length && !list.some(x => x.Sub_Channel === SUB.sel)) SUB.sel = list[0].Sub_Channel;
+  const cur = list.find(x => x.Sub_Channel === SUB.sel);
+  let h = '<div class="x-panel"><h3>Sub-channels</h3><div class="x-sub">A sub-channel is a line of business inside a channel, for example hair care inside Distributor. Each one has its own scoring rubric and its own email angle.</div>' +
+    '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> the classifier reads this list and tags each lead with the sub-channels it fits. The scorer then judges the lead against each one, and the email step picks the wording of the best one. <b>If you change it:</b> the classifier uses the new list on its next run (every 30 minutes). Leads already tagged keep their tag until they are classified again. The lead&#39;s Fit score is not changed by sub-channels.</div>';
+  const groups = Array.from(new Set((D.parents || []).concat(list.map(x => x.Channel))));
+  groups.forEach(g => {
+    const mine = list.filter(x => x.Channel === g);
+    h += '<div class="sf-d">' + escH(g) + '</div><div class="fu-pill-row" style="margin-bottom:8px">' + (mine.length ? mine.map(x => '<div class="fu-pill' + (x.Sub_Channel === SUB.sel ? ' active' : '') + '" onclick="SUB.sel=\'' + escH(x.Sub_Channel) + '\';setDraw()">' + escH(x.Sub_Channel) + (x.Active ? '' : ' (off)') + '</div>').join('') : '<span class="sf-h">none yet</span>') + '</div>';
+  });
+  h += '<div class="fu-pill-row" style="margin-bottom:10px"><div class="fu-pill" onclick="subAdd()">+ Add sub-channel</div></div>';
+  if(!cur) return h + '<div class="x-empty">No sub-channels yet. Use + Add sub-channel.</div></div>';
+  const suf = subKeySuffix(cur.Sub_Channel), chk = (id, v) => '<input type="checkbox" id="' + id + '" ' + (v ? 'checked' : '') + '>';
+  h += '<div class="sf-d">' + escH(cur.Channel + ' / ' + cur.Sub_Channel) + '</div>' +
+    [['Description', 'Description', 'One line on what this sub-channel is.'], ['Target_Company_Types', 'Target company types', 'The kinds of companies that belong here, one per line starting with "- ". The classifier and the scorer check each lead against this list.'], ['Ideal_Business_Profile', 'Ideal business profile', 'What a perfect lead looks like. The more the lead matches, the higher its sub-channel score.']].map(f => '<label class="sf-lb">' + f[1] + '</label><div class="sf-h">' + f[2] + '</div><textarea class="body-textarea" id="sbf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
+    '<div class="sf-act"><label class="sf-sw">' + chk('sbf_Active', cur.Active) + '<span></span>Sub-channel active</label><label class="sf-sw">' + chk('sbf_Scoring_Enabled', cur.Scoring_Enabled) + '<span></span>Scoring on</label><button class="x-btn p" onclick="subSave()">Save ' + escH(cur.Sub_Channel) + '</button></div>' +
+    '<div class="sf-h">Active: the classifier may tag leads with it. Switch it off to remove a sub-channel: nothing is deleted, so history stays, and leads already tagged keep it. Scoring on: leads tagged with it get a sub-channel score. The name cannot be changed; to rename, add a new one and switch this one off.</div>' +
+    '<label class="sf-lb" style="margin-top:14px">Scoring rubric</label><div class="sf-h">How the sub-channel score (0-100) is judged for ' + escH(cur.Sub_Channel) + '. Each save is a new version. Sheet key: ' + escH(cur.rubric_key) + '.</div>';
+  if(cur.rubric) h += '<div class="sf-d">active version ' + cur.rubric.version + ' · ' + cur.rubric.text.length + ' characters</div><textarea class="body-textarea" id="sbRub" style="min-height:240px;margin-top:8px">' + escH(cur.rubric.text) + '</textarea><div class="sf-act"><button class="x-btn p" onclick="subRubSave()">Save rubric as new version</button></div>';
+  else h += '<div class="x-note amber">There is no rubric for this sub-channel yet, so its leads are scored with the rubric of the channel.</div><textarea class="body-textarea" id="sbRub" style="min-height:160px;margin-top:8px" placeholder="Paste a rubric here"></textarea><div class="sf-act"><button class="x-btn p" onclick="subRubSave()">Create rubric</button></div>';
+  h += '<div class="sf-h" style="margin-top:12px">Email wording for this sub-channel is edited in the email prompts (EMAIL_PROMPT, in the Prompts section). The key ends with <b>.' + escH(suf) + '</b>, for example EMAIL_PROMPT.WINDA.DISTRIBUTOR.' + escH(suf) + '. Until a prompt with that key exists, its leads use the channel prompt.</div></div>';
+  return h;
+}
+function subFields(){ const g = id => $x(id); return { Description:g('sbf_Description').value, Target_Company_Types:g('sbf_Target_Company_Types').value, Ideal_Business_Profile:g('sbf_Ideal_Business_Profile').value, Active:g('sbf_Active').checked ? 'TRUE' : 'FALSE', Scoring_Enabled:g('sbf_Scoring_Enabled').checked ? 'TRUE' : 'FALSE' }; }
+async function subSave(){
+  const note = prompt('Why are you changing this sub-channel? (saved in Change history)', ''); if(note === null) return;
+  try { const r = await subPost({ action:'save', sub:SUB.sel, fields:subFields(), note }); showToast((r.changed || []).length ? 'Sub-channel saved' : 'Nothing changed'); SUB.data = null; await subLoad(); } catch(e){ showToast('Not saved: ' + e.message); }
+}
+async function subRubSave(){
+  const text = $x('sbRub').value, note = prompt('What did you change and why?', ''); if(note === null) return;
+  try { const r = await subPost({ action:'rubric', sub:SUB.sel, text, note }); showToast(r.version ? 'Saved as v' + r.version : 'Nothing changed'); if((r.warnings || []).length) alert(r.warnings.join('\n')); SUB.data = null; await subLoad(); } catch(e){ showToast('Not saved: ' + e.message); }
+}
+async function subAdd(){
+  const D = SUB.data || {}, parents = D.parents || [];
+  const channel = (prompt('Which channel is it under? Type one of: ' + parents.join(', '), parents[0] || '') || '').trim(); if(!channel) return;
+  const name = (prompt('Name of the new sub-channel (letters, numbers and spaces, e.g. Skin care)', '') || '').trim(); if(!name) return;
+  try { const r = await subPost({ action:'create', channel, sub:name, description:'', note:'New sub-channel' }); SUB.sel = name; showToast('Added, switched OFF. Fill in its profile and rubric, then switch it on'); SUB.data = null; await subLoad(); } catch(e){ alert('Not added:\n' + e.message); }
+}
 /* ----- tab: prompts (Prompt Manager) ----- */
 const PK_NAMES = { EMAIL_PROMPT:'Main email prompt', BRAND_ORIGHT:"Brand voice: O'right", BRAND_PRO:"Brand voice: O'right PRO", VERIFIED_FACTS:"Verified facts: O'right", VERIFIED_FACTS_PRO:"Verified facts: O'right PRO", OFFER:"Offer: O'right", OFFER_PRO:"Offer: O'right PRO" };
 const PK_HELP = { EMAIL_PROMPT:'The base instructions every email follows. Brand and language layers are added on top.', BRAND_ORIGHT:"Added when the lead's brand is O'right.", BRAND_PRO:"Added when the lead's brand is O'right PRO.", VERIFIED_FACTS:"The only facts the writer may state about O'right. Anything not here is flagged.", VERIFIED_FACTS_PRO:"The only facts the writer may state about O'right PRO. Take them from the PRO green book, do not guess.", OFFER:"What O'right offers a first-time partner.", OFFER_PRO:"What O'right PRO offers a first-time partner." };
@@ -7047,7 +7109,7 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ flow:setTabFlow, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, models:setTabModels, hist:setTabHist }[SET.tab])();
+    ({ flow:setTabFlow, sub:setTabSub, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, models:setTabModels, hist:setTabHist }[SET.tab])();
   setBarDraw(); setGrow(box);
 }
 
