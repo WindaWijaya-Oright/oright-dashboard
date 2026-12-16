@@ -4520,9 +4520,9 @@ function auDirty(p){ const d = AU.draft[p.id]; if(!d) return false; const v = au
 function auCalc(){
   const R = AU.rules, people = (R && R.people) || [];
   const held = {}; ((HUB.sent && HUB.sent.held) || []).forEach(h => { held[h.match_key] = h; });
-  const list = [], ready = [];
+  const list = [], ready = [], fu = [];
   ((AU.q && AU.q.items) || []).forEach(it => {
-    if(!(it.email_no <= 1)) return;                         // follow-ups are never sent automatically
+    if(!(it.email_no <= 1)){ if(it.fit != null && (it.contact || {}).email) fu.push({ it, st:'follow', why:'Follow-up ' + it.email_no + ' · the first email went out by auto-send, so this follow-up stays here' }); return; }   /* follow-ups are listed in their own filter, never mixed into first emails */
     const ct = it.contact || {}; let st = 'send', why = '';
     if(it.fit == null || !ct.email) return;                 // not ready (no score or no email): it does not belong in the Outreach Hub at all, so it is not listed or counted
     if(held[it.match_key]){ st = 'held'; why = 'Held: ' + (held[it.match_key].reason || 'needs a look'); }
@@ -4541,7 +4541,7 @@ function auCalc(){
     }
     list.push({ it, st, why });
   });
-  const n = { send:0, parked:0, held:0 }; list.forEach(x => { n[x.st]++; });
+  const n = { send:0, parked:0, held:0, follow:fu.length }; list.forEach(x => { n[x.st]++; });
   const today = new Date().toLocaleDateString('en-CA'), rows = (HUB.sent && HUB.sent.rows) || [], hasMode = rows.some(r => r.send_mode);
   const stats = {}; people.forEach(p => {
     const id = (AU_PEOPLE.find(a => a[0].toUpperCase() === p.id) || [p.name])[0];
@@ -4551,7 +4551,7 @@ function auCalc(){
       held: ((HUB.sent && HUB.sent.held) || []).filter(h => senderNorm(h.sent_by) === id).length };
   });
   const running = people.filter(p => p.enabled), perDay = running.reduce((a, p) => a + (p.quota || 0), 0);
-  return { R, people, list, ready, n, stats, hasMode, running, perDay, masterOn: !!(R && R.master_on), test: !!(R && R.test_mode), limit: Number(R && R.daily_limit) || 0 };
+  return { R, people, list, fu, ready, n, stats, hasMode, running, perDay, masterOn: !!(R && R.master_on), test: !!(R && R.test_mode), limit: Number(R && R.daily_limit) || 0 };
 }
 function auMatchCount(p){
   const v = auVal(p);
@@ -4688,14 +4688,14 @@ function auRender(){
     h += '<div style="font-size:12px;color:var(--ink-faint);margin:0 2px 12px">This list holds leads with a Fit below ' + escH((AU.q && AU.q.fit_min) || 50) + '. Leads at or above that are in To contact. ' + (K.hasMode ? '' : 'Sent and waiting counts stay at 0 until n8n patch 2 (Build_Sent) is applied.') + '</div>';
   }
   // ---- lead pool ----
-  const F = AU.filter, tabs = [['send', 'Will be sent', K.n.send], ['parked', 'Parked', K.n.parked], ['held', 'Held', K.n.held], ['all', 'All', K.list.length]];
+  const F = AU.filter, tabs = [['send', 'Will be sent', K.n.send], ['parked', 'Parked', K.n.parked], ['held', 'Held', K.n.held], ['follow', 'Follow-ups', K.n.follow], ['all', 'First emails, all', K.list.length]];
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">' + tabs.map(t => '<button class="x-btn' + (F === t[0] ? ' p' : '') + '" onclick="auFilter(\'' + t[0] + '\')">' + t[1] + ' · ' + t[2] + '</button>').join('') + '</div>';
-  const view = K.list.filter(x => F === 'all' || x.st === F).slice(0, 150);
-  const stPill = x => x.st === 'send' ? '<span class="x-pill green">Will be sent</span>' : x.st === 'parked' ? '<span class="x-pill grey">Parked</span>' : '<span class="x-pill amber">Held</span>';
+  const view = (F === 'follow' ? K.fu : K.list.filter(x => F === 'all' || x.st === F)).slice(0, 150);
+  const stPill = x => x.st === 'follow' ? '<span class="x-pill blue">Follow-up</span>' : x.st === 'send' ? '<span class="x-pill green">Will be sent</span>' : x.st === 'parked' ? '<span class="x-pill grey">Parked</span>' : '<span class="x-pill amber">Held</span>';
   if(!view.length) h += '<div class="x-panel"><div class="x-empty">Nothing here.</div></div>';
   else h += '<div class="x-panel"><table class="x-tbl"><thead><tr><th>Company</th><th>Brand</th><th>Contact</th><th class="r">Fit</th><th>Status</th></tr></thead><tbody>' +
     view.map(x => { const q = x.it, ct = q.contact || {}; return '<tr class="row" data-m="' + escH(q.match_key) + '" onclick="lOpen(this.getAttribute(\'data-m\'))"><td><b>' + escH(q.name) + '</b><div style="color:var(--ink-faint);font-size:12px">' + escH(q.country || '') + (q.channel ? ' · ' + escH(q.channel) : '') + '</div></td><td>' + brChip(HB(q)) + '</td><td>' + escH(ct.email || '') + '</td><td class="r">' + (q.fit == null ? '–' : Math.round(q.fit)) + '</td><td>' + stPill(x) + (x.why ? '<div style="color:var(--ink-faint);font-size:11.5px">' + escH(x.why) + '</div>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' +
-    (K.list.filter(x => F === 'all' || x.st === F).length > 150 ? '<div style="font-size:12px;color:var(--ink-faint);padding:8px 4px">Showing the first 150.</div>' : '') + '</div>';
+    ((F === 'follow' ? K.fu : K.list.filter(x => F === 'all' || x.st === F)).length > 150 ? '<div style="font-size:12px;color:var(--ink-faint);padding:8px 4px">Showing the first 150.</div>' : '') + '</div>';
   if(F === 'held') h += '<div class="x-note blue">A held lead is skipped by auto-send until someone opens it and handles it by hand. Either the draft failed a safety check, or the email address needs a look. The reason is shown on each line.</div>';
   box.innerHTML = h;
 }
@@ -6586,7 +6586,7 @@ async function setSave(){
 function setGroupHtml(groups){
   const S = SET.data.schema || [], G = SET.data.groups || {}; let h = '';
   groups.forEach(g => {
-    const rows = S.filter(r => r.group === g); if(!rows.length) return;
+    const rows = S.filter(r => r.group === g && r.k !== 'AUTO_DAILY_PER_PERSON'); if(!rows.length) return;   /* the daily number per person lives only in the Auto-send tab */
     const adv = g === 'adv';
     h += '<div class="x-panel" style="margin-bottom:14px">' + (adv ? '<details><summary><h3 style="display:inline">' + escH(G[g]) + '</h3> <span class="x-sub">Used by the scoring workflow. Leave alone unless the scores look wrong.</span></summary>' : '<h3>' + escH(G[g]) + '</h3>' + (SET_INTRO[g] ? '<div class="sf-h" style="margin-bottom:6px">' + escH(SET_INTRO[g]) + '</div>' : '')) + rows.map(r => setField(r)).join('') + (adv ? '</details>' : '') + '</div>';
   });
