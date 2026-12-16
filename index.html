@@ -2212,6 +2212,9 @@ async function n8nGet(path, opt){
   }
   throw last;
 }
+/* Leads just scheduled or sent from this browser: hidden at once, and kept hidden for 3 hours if the server is slow and the saved (old) list is shown. A fresh answer from the server is never filtered. */
+function jsMarks(){ try { const o = JSON.parse(localStorage.getItem('oright_just_sent') || '{}'), n = Date.now(); Object.keys(o).forEach(k => { if(n - o[k] > 3 * 3600 * 1000) delete o[k]; }); return o; } catch(e){ return {}; } }
+function jsMark(mk){ try { const o = jsMarks(); o[mk] = Date.now(); localStorage.setItem('oright_just_sent', JSON.stringify(o)); } catch(e){} }
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); } catch(e){} }
 /* Heavy endpoints (the queue): one request at a time per address, no retry on timeout (a retry starts a second heavy run on the server),
@@ -2229,7 +2232,7 @@ function n8nGetSafe(path, opt){
       return d;
     } catch(e){
       let c = null; try { c = JSON.parse(localStorage.getItem(key) || 'null'); } catch(x){}
-      if(c && c.d && (!/^\/hub-queue/.test(path) || Array.isArray(c.d.items)) && Date.now() - c.t < 24 * 3600 * 1000) return Object.assign({}, c.d, { __stale: c.t, __why: e && e.message });
+      if(c && c.d && (!/^\/hub-queue/.test(path) || Array.isArray(c.d.items)) && Date.now() - c.t < 24 * 3600 * 1000) { const dd = Object.assign({}, c.d, { __stale: c.t, __why: e && e.message }); if(/^\/hub-queue/.test(path) && Array.isArray(dd.items)){ const jm = jsMarks(); dd.items = dd.items.filter(x => !jm[x.match_key]); } return dd; }
       throw e;
     }
   })();
@@ -4395,7 +4398,7 @@ function cpErr(c){
   if(!c.subject.trim() || !c.body.trim()) return 'Write the subject and the email text.';
   const bad = (c.subject + ' ' + c.body).match(/\{\{\s*(\w+)\s*\}\}/g); if(bad){ const x = bad.map(b => b.replace(/[{}\s]/g, '')).find(k => CP_PH.indexOf(k) < 0); if(x) return 'Unknown placeholder {{' + x + '}}. Allowed: ' + CP_PH.map(p => '{{' + p + '}}').join(', ') + '.'; }
   if(/\[[^\]]+\]/.test(c.subject + c.body)) return 'Remove the [square bracket] placeholders before saving.';
-  if(!(Number(c.per_day) >= 1 && Number(c.per_day) <= 50)) return 'Per day must be 1 to 50.';
+  if(!(Number(c.per_day) >= 1 && Number(c.per_day) <= 5000)) return 'Per day must be a whole number from 1 to 5000.';
   return '';
 }
 function cpSave(){
@@ -4418,7 +4421,7 @@ function cpForm(){
     row('Countries', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + c.countries.map((x, i) => '<span class="x-pill blue" style="cursor:pointer" onclick="cpDelCountry(' + i + ')">' + escH(x) + ' &times;</span>').join('') + '</div><div style="display:flex;gap:8px"><input type="text" id="cpCtry" list="blkDl2" placeholder="Type or pick, Enter to add" onkeydown="if(event.key===\'Enter\'){cpAddCountry();event.preventDefault();}"><button class="btn-secondary" style="flex:none;padding:8px 14px" onclick="cpAddCountry()">Add</button></div><datalist id="blkDl2">' + BLK_COUNTRIES.map(x => '<option value="' + escH(x) + '">').join('') + '</datalist>', 'Leave empty to send to every country (countries on your blocked list are still skipped). Add countries to limit it.') +
     row('Dates', '<div style="display:flex;gap:8px;align-items:center"><input type="date" id="cpStart" value="' + escH(c.start) + '"> to <input type="date" id="cpEnd" value="' + escH(c.end) + '"></div>', 'Taiwan dates, the end date included. After it the leads go back to the normal flow by themselves.') +
     row('Senders', (people.length ? people.map(u => '<label class="sf-sw"><input type="checkbox"' + (c.senders.indexOf(u) >= 0 ? ' checked' : '') + ' onchange="cpTogSender(\'' + escH(u) + '\',this.checked)"><span></span>' + escH(SENDER_SHORT[u] || u) + '</label>').join('') : '<span class="sf-d">No active senders for this brand.</span>'), 'Nobody ticked = everyone of this brand who has auto-send on.') +
-    row('Emails per person per day', '<input type="number" id="cpPer" min="1" max="50" value="' + escH(c.per_day) + '">', 'Counts inside the normal daily number of auto-send, it is not extra.') +
+    row('Emails per person per day', '<input type="number" id="cpPer" min="1" max="5000" value="' + escH(c.per_day) + '">', 'Separate from auto-send and manual: it is NOT counted in the normal daily number. Sent only inside the recipient business hours, a few minutes apart.') +
     row('Lowest Fit', '<input type="number" id="cpFit" min="0" max="100" value="' + escH(c.min_fit) + '" placeholder="empty = minimum Fit from Settings">') +
     '<div class="sf-lb">Subject</div><input type="text" id="cpSub" value="' + escH(c.subject) + '" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px">' +
     '<div class="sf-lb">Email text</div><textarea class="body-textarea" id="cpBody" style="min-height:220px">' + escH(c.body) + '</textarea>' +
@@ -5804,7 +5807,7 @@ async function dSend(mode, confirmRisky){
   const b1 = $x('dSend'), b2 = $x('dSchedBtn'); b1.disabled = b2.disabled = true; (later ? b2 : b1).textContent = later ? 'Scheduling…' : 'Sending…';
   try {
     const r = await n8nPost('/hub-send', { email_id:d.email_id, match_key:HUB.qItem.match_key, to_email:dToVal(), greeting_name:$x('dName').value.trim(), subject:$x('dSubj').value.trim(), body:$x('dBody').value, when:later ? 'later' : 'now', at:at, confirm_risky:!!confirmRisky });
-    xCloseAll(); showToast(later ? 'Scheduled' : 'Sending now…'); hubLoad(true); if(!later){ setTimeout(() => hubLoad(true), 6000); setTimeout(() => hubLoad(true), 25000); }
+    { const mk0 = HUB.qItem && HUB.qItem.match_key; if(mk0){ jsMark(mk0); if(HUB.queue && Array.isArray(HUB.queue.items)) HUB.queue.items = HUB.queue.items.filter(x => x.match_key !== mk0); try { hubRender(); } catch(x){} } } xCloseAll(); showToast(later ? 'Scheduled' : 'Sending now…'); hubLoad(true); if(!later){ setTimeout(() => hubLoad(true), 6000); setTimeout(() => hubLoad(true), 25000); }
   } catch(e){
     if(/^EMAIL_UNCERTAIN/.test(e.message)) $x('dSendMsg').innerHTML = '<div class="x-note amber"><b>Not sent yet.</b> ' + escH(e.message.replace(/^EMAIL_UNCERTAIN:\s*/, '')) + '<div style="margin-top:8px"><button class="x-btn p" onclick="dSend(\'' + mode + '\', true)">Send anyway</button> <span style="color:var(--ink-soft)">or pick another contact above.</span></div></div>';
     else $x('dSendMsg').innerHTML = '<div class="x-err"><b>Not sent.</b> ' + escH(e.message) + '</div>';
