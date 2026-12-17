@@ -6285,8 +6285,13 @@ function bCopy(){ const b = HUB.brief; if(!b) return; const txt = b.sections.map
 /* ---------- SETTINGS v11 (talks to /hub-settings, /hub-settings-save) ---------- */
 const SET = { data:null, err:null, tok:null, tab:'flow', draft:{}, busy:false, pk:'EMAIL_PROMPT', pv:null, rk:'', ch:'' };
 /* ===== Prompts screen (Settings > Email Prompts). Talks to n8n Prompt_API: GET /hub-prompts, POST /hub-prompt-save ===== */
-const PR = { data: null, brand: '', person: '', sel: '', base: '', fu: 0, hist: null, dirty: false, busy: false, msg: null };
+const PR = { data: null, brand: '', person: '', sel: '', base: '', sub: '', fu: 0, hist: null, dirty: false, busy: false, msg: null };
 function prKeyFor(base, fu){ return fu ? base + '.FU' + fu : base; }
+/* sub-channel prompts (O'right only): key = channel key + '.' + SUB; empty means the channel prompt is used */
+function prEff(){ return PR.sub ? PR.base + '.' + PR.sub : PR.base; }
+function prSubs(person, base){ const ch = String(base || '').split('.').pop(); return ((PR.data && PR.data.prompts) || []).filter(p => p.sender === person && p.sub && !p.fu && p.channel === ch); }
+function prSubLabel(){ const x = prSubs(PR.person, PR.base).find(p => p.sub === PR.sub); return x ? x.sub_label : PR.sub; }
+function prChLabel(){ const x = (PR.data && PR.data.prompts || []).find(p => p.key === PR.base); return x ? x.label : 'channel'; }
 const PR_HIDE_CH = { ECOMMERCE: 1, DEFAULT: 1 };   // not shown: online stores are handled under Retail; no fallback prompt in the UI
 const PR_BRAND_LABEL = { ORIGHT: "O'right", PRO: "O'right PRO" };
 function prTok(){ return lsGet('oright_prompt_token') || lsGet('oright_admin_token') || ''; }
@@ -6299,7 +6304,7 @@ async function prCall(path, opt){
   return j;
 }
 function prPeople(brand){ return ((PR.data && PR.data.people) || []).filter(p => p.brand === brand); }
-function prPrompts(person){ return ((PR.data && PR.data.prompts) || []).filter(p => p.sender === person && !PR_HIDE_CH[p.channel] && !p.fu); }
+function prPrompts(person){ return ((PR.data && PR.data.prompts) || []).filter(p => p.sender === person && !PR_HIDE_CH[p.channel] && !p.fu && !p.sub); }
 function prCur(){ return PR.data && PR.data.prompts ? PR.data.prompts.find(p => p.key === PR.sel) : null; }
 function prChoose(brand, person, key){
   const people = (PR.data && PR.data.people) || [];
@@ -6309,10 +6314,11 @@ function prChoose(brand, person, key){
   const per = inBrand.find(p => p.id === person) || inBrand.find(p => p.id === prMe()) || inBrand[0];
   PR.brand = brand; PR.person = per ? per.id : '';
   const list = per ? prPrompts(per.id) : [];
-  const bk = String(key || '').replace(/\.FU[1-6]$/, ''), fm = /\.FU([1-6])$/.exec(String(key || ''));
-  const k = list.find(p => p.key === bk) || list.find(p => p.exists) || list[0];
-  PR.base = k ? k.key : ''; if(fm && k && k.key === bk) PR.fu = Number(fm[1]);
-  PR.sel = prKeyFor(PR.base, PR.fu);
+  const bk = String(key || '').replace(/\.FU[1-7]$/, ''), fm = /\.FU([1-7])$/.exec(String(key || ''));
+  const kp = ((PR.data && PR.data.prompts) || []).find(p => p.key === bk && p.sender === (per && per.id) && p.sub), bkCh = kp ? 'EMAIL_PROMPT.' + kp.sender + '.' + kp.channel : bk;
+  const k = list.find(p => p.key === bkCh) || list.find(p => p.exists) || list[0];
+  PR.base = k ? k.key : ''; PR.sub = (kp && k && k.key === bkCh) ? kp.sub : ''; if(fm && k && k.key === bkCh) PR.fu = Number(fm[1]);
+  PR.sel = prKeyFor(prEff(), PR.fu);
 }
 async function prLoad(keep){
   const tok = prTok(); if(!tok){ PR.data = null; prRender(); return; }
@@ -6340,9 +6346,29 @@ async function prLoadHist(){
 function prAskLeave(){ return !PR.dirty || confirm('You have unsaved changes in this prompt. Switch anyway?'); }
 function prSetBrand(b){ if(b === PR.brand || !prAskLeave()) return; prChoose(b, '', ''); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
 function prSetPerson(id){ if(id === PR.person || !prAskLeave()) return; prChoose(PR.brand, id, ''); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
-function prFu(n){ if(n === PR.fu || !prAskLeave()) return; PR.fu = n; PR.sel = prKeyFor(PR.base, n); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
-function prCopyBase(){ const b = (PR.data && PR.data.prompts || []).find(x => x.key === PR.base), ta = document.getElementById('prText'); if(!b || !ta) return; if(ta.value.trim() && !confirm('Replace what is written here with the first-email prompt?')) return; ta.value = b.text || ''; prCount(); }
-function prPick(key){ if(key === PR.base || !prAskLeave()) return; PR.base = key; PR.sel = prKeyFor(key, PR.fu); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
+function prFu(n){ if(n === PR.fu || !prAskLeave()) return; PR.fu = n; PR.sel = prKeyFor(prEff(), n); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
+function prSub(sub){ if(sub === PR.sub || !prAskLeave()) return; PR.sub = sub; PR.sel = prKeyFor(prEff(), PR.fu); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
+function prCopyChannel(){
+  const b = (PR.data && PR.data.prompts || []).find(x => x.key === prKeyFor(PR.base, PR.fu)), ta = document.getElementById('prText'); if(!ta) return;
+  if(!b || !String(b.text || '').trim()){ showToast('The channel has no text for this step yet.'); return; }
+  if(ta.value.trim() && !confirm('Replace what is written here with the ' + prChLabel() + ' prompt for this step?')) return; ta.value = b.text; prCount(); showToast('Copied. Edit it, then Save.');
+}
+async function prClearSub(){
+  const keys = [0,1,2,3,4,5,6].map(n => prKeyFor(prEff(), n)).filter(k => { const pp = (PR.data.prompts || []).find(x => x.key === k); return pp && pp.exists; });
+  if(!keys.length){ showToast('This sub-channel already uses the channel prompt.'); return; }
+  if(!confirm('Remove the own prompts of ' + prSubLabel() + ' (' + keys.length + ' step' + (keys.length > 1 ? 's' : '') + ')? Its leads will use the ' + prChLabel() + ' prompt again. Every version stays in the history.')) return;
+  PR.busy = true; PR.msg = {c:'blue', t:'Saving…'}; prRender();
+  try {
+    for(const k of keys){
+      const j = await prCall('/hub-prompt-save', { method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify({ token: prTok(), who: prMe(), action:'save', key:k, text:'', note:'Back to the channel prompt' }) });
+      if(!j.ok) throw new Error(String(j.error || 'Save failed').replace(/^[A-Z_]+:\s*/, ''));
+    }
+    PR.sub = ''; PR.fu = 0; PR.sel = PR.base; PR.hist = null; PR.dirty = false; await prLoad(true);
+    PR.msg = {c:'green', t:'Done. These leads use the channel prompt again.'}; prRender();
+  } catch(e){ PR.busy = false; PR.msg = {c:'red', t:'Could not remove: ' + e.message}; prRender(); }
+}
+function prCopyBase(){ const b = (PR.data && PR.data.prompts || []).find(x => x.key === prEff()), ta = document.getElementById('prText'); if(!b || !ta) return; if(ta.value.trim() && !confirm('Replace what is written here with the first-email prompt?')) return; ta.value = b.text || ''; prCount(); }
+function prPick(key){ if((key === PR.base && !PR.sub) || !prAskLeave()) return; PR.base = key; PR.sub = ''; PR.sel = prKeyFor(key, PR.fu); PR.hist = null; PR.dirty = false; PR.msg = null; PR.busy = true; prRender(); prLoadHist(); }
 function prSaveKey(){
   const v = (document.getElementById('prKey').value || '').trim(); if(!v) return;
   lsSet('oright_prompt_token', v); document.getElementById('prKey').value = ''; PR.sel = ''; prLoad(false);
@@ -6353,7 +6379,7 @@ function prCount(){
   const ta = document.getElementById('prText'), c = document.getElementById('prCnt'); if(!ta || !c) return;
   prGrow();
   const n = ta.value.length, L = (PR.data && PR.data.limits) || {min_chars:200, max_chars:15000};
-  c.textContent = n.toLocaleString() + ' characters (allowed ' + L.min_chars + '–' + L.max_chars.toLocaleString() + ')'; c.style.color = ((n < L.min_chars && !(PR.fu && n === 0)) || n > L.max_chars) ? 'var(--red)' : 'var(--ink-faint)'; if(PR.fu && n === 0) c.textContent = 'Empty. This follow-up is held until you write a prompt (you can still save it empty).';
+  c.textContent = n.toLocaleString() + ' characters (allowed ' + L.min_chars + '–' + L.max_chars.toLocaleString() + ')'; c.style.color = ((n < L.min_chars && !((PR.fu || PR.sub) && n === 0)) || n > L.max_chars) ? 'var(--red)' : 'var(--ink-faint)'; if(PR.sub && n === 0) c.textContent = 'Empty. This step uses the ' + prChLabel() + ' prompt.'; else if(PR.fu && n === 0) c.textContent = 'Empty. This follow-up is held until you write a prompt (you can still save it empty).';
   const cur = prCur(); PR.dirty = !!cur && ta.value.replace(/\r\n/g,'\n').trim() !== String(cur.text || '').replace(/\r\n/g,'\n').trim();
   const st = document.getElementById('prDirty'); if(st) st.textContent = PR.dirty ? 'Unsaved changes' : '';
 }
@@ -6411,18 +6437,20 @@ function prRender(){
   const mine = prPrompts(PR.person);
   const doneOf = bk => [0,1,2,3,4,5,6].filter(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(bk, n)); return pp && pp.exists; }).length;
   const chips = mine.map(p => prPill(escH(p.label), p.key === PR.base, "prPick('" + p.key + "')", ' <span style="opacity:.75;font-weight:500">· ' + doneOf(p.key) + '/7</span>')).join('');
-  const tree = PR.base ? '<div style="margin:2px 0 12px 16px;border-left:2px solid var(--border);padding-left:16px">' + [0,1,2,3,4,5,6].map(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(PR.base, n)), on = n === PR.fu, has = pp && pp.exists; return '<div onclick="prFu(' + n + ')" style="position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 12px;border:1px solid ' + (on ? 'var(--brand)' : 'var(--border)') + ';border-radius:9px;font-size:12.5px;font-weight:600;' + (on ? 'background:var(--brand);color:#fff;' : 'background:#fff;') + '"><span style="position:absolute;left:-18px;top:50%;width:16px;border-top:2px solid var(--border)"></span><span>' + (has ? '●' : '○') + '</span><span>' + (n ? 'Follow-up ' + (n + 1) : 'First email') + '</span><span style="margin-left:auto;font-weight:500;opacity:.75">' + (has ? 'written' : 'empty') + '</span></div>'; }).join('') + '</div>' : '';
+  const subs = PR.base ? prSubs(PR.person, PR.base) : [], ownOf = x => [0,1,2,3,4,5,6].some(n => { const pp = (d.prompts || []).find(y => y.key === prKeyFor(x.key, n)); return pp && pp.exists; });
+  const subRow = subs.length ? '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Sub-channel <span style="font-weight:400;color:var(--ink-faint)">Optional. On Channel prompt, every ' + escH(prChLabel()) + ' lead uses the prompt above. A sub-channel with its own prompt is used for the leads of that sub-channel only.</span></div><div>' + prPill('Channel prompt', !PR.sub, "prSub('')") + subs.map(x => prPill(escH(x.sub_label), x.sub === PR.sub, "prSub('" + x.sub + "')", ' <span style="opacity:.75;font-weight:500">· ' + (ownOf(x) ? 'own prompt' : 'uses channel') + '</span>')).join('') + '</div>' : '';
+  const tree = PR.base ? '<div style="margin:2px 0 12px 16px;border-left:2px solid var(--border);padding-left:16px">' + [0,1,2,3,4,5,6].map(n => { const pp = (d.prompts || []).find(x => x.key === prKeyFor(prEff(), n)), on = n === PR.fu, has = pp && pp.exists; return '<div onclick="prFu(' + n + ')" style="position:relative;cursor:pointer;display:flex;align-items:center;gap:8px;margin:4px 0;padding:6px 12px;border:1px solid ' + (on ? 'var(--brand)' : 'var(--border)') + ';border-radius:9px;font-size:12.5px;font-weight:600;' + (on ? 'background:var(--brand);color:#fff;' : 'background:#fff;') + '"><span style="position:absolute;left:-18px;top:50%;width:16px;border-top:2px solid var(--border)"></span><span>' + (has ? '●' : '○') + '</span><span>' + (n ? 'Follow-up ' + (n + 1) : 'First email') + '</span><span style="margin-left:auto;font-weight:500;opacity:.75">' + (has ? 'written' : (PR.sub ? 'uses ' + escH(prChLabel()) : 'empty')) + '</span></div>'; }).join('') + '</div>' : '';
   const hist = (PR.hist || []).map(h => '<div class="hs-r"><div class="hs-h"><b>v' + h.version + '</b><span class="x-pill">' + escH(h.action || 'save') + '</span><span>' + escH(h.by) + '</span><span class="hs-t">' + escH(prFmt(h.at)) + '</span></div>' + (h.note ? '<div class="hs-d">' + escH(h.note) + '</div>' : '') + '<div style="font-size:12px;color:var(--ink-faint)">' + (h.chars || 0).toLocaleString() + ' characters</div><button class="x-btn" onclick="prView(' + h.version + ')">View</button> <button class="x-btn" onclick="prRestore(' + h.version + ')">Restore</button></div>').join('') || '<div class="x-empty">No saved versions yet. The first save keeps a copy of the current prompt as version 1.</div>';
   const per = people.find(p => p.id === PR.person);
   box.innerHTML =
     '<div class="x-panel"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><div><div class="x-sub" style="font-weight:700">Email prompts</div><div style="font-size:12.5px;color:var(--ink-faint)">' + (admin ? 'Admin key: you can edit every person.' : 'Team key: you edit your own prompts only.') + '</div></div><button class="x-btn" onclick="prForget()">Lock</button></div>' +
     '<div class="x-note amber" style="margin-top:10px">Changes go live at the next email generated, including the next Auto-send run. Test with one lead before a big batch. Each save keeps the previous version, so you can restore it.</div>' +
     brandRow + personRow +
-    '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Channel <span style="font-weight:400;color:var(--ink-faint)">Pick a channel, then the email in its sequence. ● written · ○ empty. An empty follow-up is held, nothing is sent.</span></div><div>' + chips + '</div>' + tree +
+    '<div style="margin:8px 0 4px;font-size:12.5px;font-weight:600">Channel <span style="font-weight:400;color:var(--ink-faint)">Pick a channel, then the email in its sequence. ● written · ○ empty. An empty follow-up is held, nothing is sent.</span></div><div>' + chips + '</div>' + subRow + tree +
     (PR.msg ? '<div class="x-note ' + PR.msg.c + '">' + escH(PR.msg.t) + '</div>' : '') +
     (cur ? '<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:6px"><b>' + escH((per ? per.name : '') + ' · ' + cur.label) + '</b><span style="color:var(--ink-faint);font-size:12px">' + (cur.updated_at ? 'Last saved ' + escH(prFmt(cur.updated_at)) : 'Not saved yet') + (cur.last_by ? ' by ' + escH(cur.last_by) : '') + '</span></div>' +
       '<textarea id="prText" oninput="prCount()" onchange="prCount()" onkeyup="prCount()" spellcheck="false" style="width:100%;min-height:260px;overflow:hidden;resize:none;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.55">' + escH(cur.text) + '</textarea>' +
-      (PR.fu ? '<div style="font-size:12px;margin:2px 0 4px"><a href="#" onclick="prCopyBase();return false" style="color:var(--brand)">Start from the first-email prompt</a></div>' : '') + '<div style="display:flex;justify-content:space-between;font-size:12px;margin:4px 0"><span id="prCnt"></span><span id="prDirty" style="color:var(--amber,#b7791f);font-weight:600"></span></div>' +
+      (PR.sub ? '<div style="font-size:12px;margin:2px 0 4px">' + (!cur.exists ? 'No own prompt for this step: leads of ' + escH(prSubLabel()) + ' use the ' + escH(prChLabel()) + ' prompt. ' : '') + '<a href="#" onclick="prCopyChannel();return false" style="color:var(--brand)">Start from the ' + escH(prChLabel()) + ' prompt (same step)</a> · <a href="#" onclick="prClearSub();return false" style="color:var(--brand)">Back to the ' + escH(prChLabel()) + ' prompt for every step</a></div>' : '') + (PR.fu ? '<div style="font-size:12px;margin:2px 0 4px"><a href="#" onclick="prCopyBase();return false" style="color:var(--brand)">Start from the first-email prompt</a></div>' : '') + '<div style="display:flex;justify-content:space-between;font-size:12px;margin:4px 0"><span id="prCnt"></span><span id="prDirty" style="color:var(--amber,#b7791f);font-weight:600"></span></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="prNote" maxlength="200" placeholder="What did you change? (optional)" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--border);border-radius:9px"><button id="prSave" class="x-btn p" onclick="prSave()"' + (PR.busy ? ' disabled' : '') + '>Save</button></div>' +
       '<div class="x-sub" style="font-weight:700;margin-top:16px">Version history</div><div id="prViewBox"></div>' + hist + '</div>' : '<div class="x-empty" style="margin-top:10px">No prompt for this channel.</div>') +
     '</div>';
@@ -7012,13 +7040,13 @@ async function setPromptRestore(v){ if(!confirm('Restore version ' + v + ' as th
 function setMapHtml(){
   const P = SET.data.prompts || {}, lm = P.locale_map || {}, bc = P.brand_by_channel || {}, loc = Object.keys(P.email || {}).filter(k => /^LOCALE_/.test(k) && P.email[k].text).map(k => k.replace('LOCALE_', ''));
   const countries = Array.from(new Set(((HUB.hist && HUB.hist.leads) || []).map(l => l.country).filter(Boolean))).sort(); Object.keys(lm).forEach(c => { if(countries.indexOf(c) < 0) countries.push(c); });
-  let h = '<div class="x-panel" style="margin-top:14px"><h3>Which language for which country</h3><div class="x-sub">A country with no language gets English only. Pick from the languages you have added.</div><div class="pm-map">';
+  let h = '<details class="x-panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;font-size:15px">Which language for which country <span class="sf-h" style="font-weight:400">(' + countries.length + ' countries, click to open)</span></summary><div class="x-sub" style="margin-top:6px">A country with no language gets English only. Pick from the languages you have added.</div><div class="pm-map">';
   h += countries.map(c => '<label>' + escH(c) + '</label><select data-c="' + escH(c) + '" class="lmSel"><option value="">English only</option>' + loc.map(o => '<option' + (lm[c] === o ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>').join('') || '<div class="sf-d">No countries yet.</div>';
-  h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'EMAIL_LOCALE_MAP\')">Save language map</button></div></div>';
-  const chans = Array.from(new Set((SET.data.channels || []).map(c => c.Channel)));
-  h += '<div class="x-panel" style="margin-top:14px"><h3>Default brand for each channel</h3><div class="x-sub">Used when a lead has no brand of its own. A lead can always be moved to the other brand from its panel.</div><div class="pm-map">';
+  h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'EMAIL_LOCALE_MAP\')">Save language map</button></div></details>';
+  const chans = Array.from(new Set((SET.data.channels || []).filter(c => !chanLegacy(c)).map(c => c.Channel)));
+  h += '<details class="x-panel" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700;font-size:15px">Default brand for each channel <span class="sf-h" style="font-weight:400">(click to open)</span></summary><div class="x-sub" style="margin-top:6px">Only used when a lead has no brand of its own: the draft then takes the brand set here for the lead\'s channel. Leave on No default if every lead already gets its brand from its channel or sender.</div><div class="pm-map">';
   h += chans.map(c => '<label>' + escH(c) + '</label><select data-c="' + escH(c) + '" class="bcSel"><option value="">No default</option>' + Object.keys(P.brands || {}).map(b => '<option value="' + b + '"' + (bc[c] === b ? ' selected' : '') + '>' + escH(P.brands[b]) + '</option>').join('') + '</select>').join('');
-  h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'BRAND_BY_CHANNEL\')">Save brand defaults</button></div></div>';
+  h += '</div><div class="sf-act"><button class="x-btn p" onclick="setMapSave(\'BRAND_BY_CHANNEL\')">Save brand defaults</button></div></details>';
   return h;
 }
 async function setMapSave(name){
@@ -7176,7 +7204,7 @@ function setTabFlow(){
   const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !SET_MOVED[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
   const dash = S.filter(r => r.group === 'dash').map(r => r.k);
   let h = setWarnHtml() + '<div class="x-note blue">A lead goes through these steps in this order. Open a step to change its rules.</div>';
-  h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">O\'right PRO distributor check (who counts as a real distributor)</div><div class="sf-h" style="margin-bottom:6px">The checker runs every 30 minutes on PRO candidates. These rules apply from its next run. It always needs a quote and a source link; the rules below only change how strict it is.</div>' + flowRows(FLOW_KEYS.progate) + '<div class="fl-h">Anymail threshold</div><div class="sf-h" style="margin-bottom:6px">The free contact finder runs for every lead that has a website. Paid Anymail runs only for leads at or above the Fit score below. A lead only reaches the Outreach Hub as a first email after enrichment, the contact finder and Anymail have finished, so a better email cannot turn up after we already wrote.</div>' + flowRows(FLOW_KEYS.ready) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
+  h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">O\'right PRO distributor check (who counts as a real distributor)</div><div class="sf-h" style="margin-bottom:6px">The checker runs every 30 minutes on PRO candidates. These rules apply from its next run. It always needs a quote and a source link; the rules below only change how strict it is.</div>' + flowRows(FLOW_KEYS.progate) + '<div class="fl-h">Anymail threshold</div><div class="sf-h" style="margin-bottom:6px">The free contact finder runs for every lead that has a website. Paid Anymail runs only for leads at or above the Fit score below. A lead only reaches the Outreach Hub as a first email after enrichment, the contact finder and Anymail have finished, so a better email cannot turn up after we already wrote.</div>' + flowRows(FLOW_KEYS.ready) + '<div class="fl-h">Channel profiles</div><div class="sf-h" style="margin-bottom:6px">What each channel is, its scoring rubric and its sub-channels are edited in one place: the Channels tab.</div><div class="sf-act"><button class="x-btn p" onclick="showSetTab(\'channels\')">Open Channels</button></div>');
   h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Rubric of each channel</div><div class="sf-h" style="margin-bottom:6px">The Fit rubric of each channel is edited together with the channel profile and its sub-channels, in the Channels tab.</div><div class="sf-act"><button class="x-btn p" onclick="setTab(\'channels\')">Open Channels</button></div><div class="fl-h">Shared scoring texts</div>' + setRubricGlobalHtml() + flowScoreAdv());
   h += flowStep(3, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
   h += flowStep(4, 'Email', 'Length, language, follow-ups and prompts now live in the Email tab', '<div class="sf-act"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email</button></div>', false);
