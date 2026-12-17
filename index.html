@@ -4390,7 +4390,7 @@ async function cpPersist(list, note){
   catch(e){ const er = e.errors || {}; alert('Not saved: ' + (er.CAMPAIGNS || e.message)); }
   CP.busy = false; cpDraw();
 }
-function cpNew(){ CP.edit = { id:'C' + Date.now().toString(36).toUpperCase(), name:'', active:true, brand:'ORIGHT', channel:'', countries:[], senders:[], per_day:3, min_fit:'', start:cpToday(), end:'', subject:'', body:'', isNew:true }; cpDraw(); }
+function cpNew(){ CP.edit = { id:'C' + Date.now().toString(36).toUpperCase(), name:'', active:true, brand:'ORIGHT', channel:'', countries:[], senders:[], per_day:3, min_fit:'', max_fit:'', start:cpToday(), end:'', subject:'', body:'', isNew:true }; cpDraw(); }
 function cpEdit(id){ const c = (CP.list || []).find(x => x.id === id); if(c){ CP.edit = JSON.parse(JSON.stringify(c)); cpDraw(); } }
 function cpCancel(){ CP.edit = null; cpDraw(); }
 function cpSet(k, v){ CP.edit[k] = v; if(k === 'brand'){ CP.edit.channel = ''; CP.edit.senders = []; } if(k === 'brand') cpDraw(); }
@@ -4405,13 +4405,17 @@ function cpErr(c){
   const bad = (c.subject + ' ' + c.body).match(/\{\{\s*(\w+)\s*\}\}/g); if(bad){ const x = bad.map(b => b.replace(/[{}\s]/g, '')).find(k => CP_PH.indexOf(k) < 0); if(x) return 'Unknown placeholder {{' + x + '}}. Allowed: ' + CP_PH.map(p => '{{' + p + '}}').join(', ') + '.'; }
   if(/\[[^\]]+\]/.test(c.subject + c.body)) return 'Remove the [square bracket] placeholders before saving.';
   if(!(Number(c.per_day) >= 1 && Number(c.per_day) <= 5000)) return 'Per day must be a whole number from 1 to 5000.';
+  const fl = String(c.min_fit == null ? '' : c.min_fit).trim(), fh = String(c.max_fit == null ? '' : c.max_fit).trim();
+  if(fl !== '' && !(Number(fl) >= 0 && Number(fl) <= 100)) return 'Lowest Fit must be a number from 0 to 100.';
+  if(fh !== '' && !(Number(fh) >= 0 && Number(fh) <= 100)) return 'Highest Fit must be a number from 0 to 100.';
+  if(fl !== '' && fh !== '' && Number(fl) > Number(fh)) return 'Lowest Fit is higher than Highest Fit. Swap them.';
   return '';
 }
 function cpSave(){
-  const c = CP.edit; c.subject = $x('cpSub').value; c.body = $x('cpBody').value; c.name = $x('cpName').value; c.start = $x('cpStart').value; c.end = $x('cpEnd').value; c.per_day = Number($x('cpPer').value); c.min_fit = $x('cpFit').value.trim();
+  const c = CP.edit; c.subject = $x('cpSub').value; c.body = $x('cpBody').value; c.name = $x('cpName').value; c.start = $x('cpStart').value; c.end = $x('cpEnd').value; c.per_day = Number($x('cpPer').value); c.min_fit = $x('cpFit').value.trim(); c.max_fit = $x('cpFitMax').value.trim();
   const e = cpErr(c); if(e){ alert(e); return; }
   if(!c.countries.length && !confirm('No country chosen: this campaign will go to leads in ALL countries (blocked countries are still skipped). Continue?')) return;
-  const clean = Object.assign({}, c); delete clean.isNew; clean.min_fit = clean.min_fit === '' ? '' : Number(clean.min_fit);
+  const clean = Object.assign({}, c); delete clean.isNew; clean.min_fit = clean.min_fit === '' ? '' : Number(clean.min_fit); clean.max_fit = clean.max_fit === '' || clean.max_fit == null ? '' : Number(clean.max_fit);
   const list = (CP.list || []).filter(x => x.id !== c.id).concat([clean]);
   cpPersist(list, 'Campaign: ' + c.name);
 }
@@ -4428,7 +4432,7 @@ function cpForm(){
     row('Dates', '<div style="display:flex;gap:8px;align-items:center"><input type="date" id="cpStart" value="' + escH(c.start) + '"> to <input type="date" id="cpEnd" value="' + escH(c.end) + '"></div>', 'Taiwan dates, the end date included. After it the leads go back to the normal flow by themselves.') +
     row('Senders', (people.length ? people.map(u => '<label class="sf-sw"><input type="checkbox"' + (c.senders.indexOf(u) >= 0 ? ' checked' : '') + ' onchange="cpTogSender(\'' + escH(u) + '\',this.checked)"><span></span>' + escH(SENDER_SHORT[u] || u) + '</label>').join('') : '<span class="sf-d">No active senders for this brand.</span>'), 'Nobody ticked = everyone of this brand who has auto-send on.') +
     row('Emails per person per day', '<input type="number" id="cpPer" min="1" max="5000" value="' + escH(c.per_day) + '">', 'Separate from auto-send and manual: it is NOT counted in the normal daily number. Sent only inside the recipient business hours, a few minutes apart.') +
-    row('Lowest Fit', '<input type="number" id="cpFit" min="0" max="100" value="' + escH(c.min_fit) + '" placeholder="empty = minimum Fit from Settings">') +
+    row('Fit range', '<div style="display:flex;gap:8px;align-items:center"><input type="number" id="cpFit" min="0" max="100" value="' + escH(c.min_fit) + '" placeholder="Lowest (empty = Settings minimum)"> to <input type="number" id="cpFitMax" min="0" max="100" value="' + escH(c.max_fit == null ? '' : c.max_fit) + '" placeholder="Highest (empty = no limit)"></div>', 'Only leads with a Fit score inside this range are sent. Leads without a Fit score are never sent by a campaign. Highest Fit leads go first.') +
     '<div class="sf-lb">Subject</div><input type="text" id="cpSub" value="' + escH(c.subject) + '" style="width:100%;border:1px solid var(--border);border-radius:9px;padding:8px 10px">' +
     '<div class="sf-lb">Email text</div><textarea class="body-textarea" id="cpBody" style="min-height:220px">' + escH(c.body) + '</textarea>' +
     '<div class="sf-h">The greeting (Dear ...) and your signature are added automatically, so do not write them. Write like a person, no links. You can use {{company}} {{country}} {{sender_name}}. A lead whose placeholder cannot be filled is skipped.</div>' +
@@ -4445,7 +4449,7 @@ function cpDraw(){
   if(!L.length) h += '<div class="x-empty">No campaigns yet.</div>';
   L.slice().sort((a, b) => String(b.start).localeCompare(String(a.start))).forEach(c => {
     const st = cpState(c);
-    h += '<div class="x-panel" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><b>' + escH(c.name) + '</b> <span class="x-pill ' + st[1] + '">' + escH(st[0]) + '</span><div class="sf-h">' + (c.brand === 'PRO' ? "O'right PRO" : "O'right") + ' · ' + escH(c.channel || 'all channels') + ' · ' + escH((c.countries || []).join(', ')) + '</div><div class="sf-h">' + escH(c.start) + ' to ' + escH(c.end) + ' · ' + escH(c.per_day) + ' per person per day · ' + ((c.senders || []).length ? escH(c.senders.map(u => SENDER_SHORT[u] || u).join(', ')) : 'all senders') + '</div></div>' +
+    h += '<div class="x-panel" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div><b>' + escH(c.name) + '</b> <span class="x-pill ' + st[1] + '">' + escH(st[0]) + '</span><div class="sf-h">' + (c.brand === 'PRO' ? "O'right PRO" : "O'right") + ' · ' + escH(c.channel || 'all channels') + ' · ' + escH((c.countries || []).join(', ')) + '</div><div class="sf-h">' + escH(c.start) + ' to ' + escH(c.end) + ' · ' + escH(c.per_day) + ' per person per day · Fit ' + (c.min_fit === '' || c.min_fit == null ? 'min' : escH(c.min_fit)) + ' to ' + (c.max_fit === '' || c.max_fit == null ? 'no limit' : escH(c.max_fit)) + ' · ' + ((c.senders || []).length ? escH(c.senders.map(u => SENDER_SHORT[u] || u).join(', ')) : 'all senders') + '</div></div>' +
       '<div class="sf-act" style="margin:0"><label class="sf-sw"><input type="checkbox"' + (c.active ? ' checked' : '') + ' onchange="cpToggle(\'' + escH(c.id) + '\')"><span></span>On</label><button class="x-btn" onclick="cpEdit(\'' + escH(c.id) + '\')">Edit</button><button class="x-btn" onclick="cpDelete(\'' + escH(c.id) + '\')">Delete</button></div></div>' +
       '<details style="margin-top:8px"><summary class="sf-d" style="cursor:pointer">Template</summary><div class="sf-h"><b>' + escH(c.subject) + '</b><br>' + escH(c.body).replace(/\n/g, '<br>') + '</div></details></div>';
   });
