@@ -4294,7 +4294,7 @@ function hubTab(t){
 /* ---------- FOLLOW-UPS 2 to 7 (the first email is number 1), one setup per tab (To contact = manual, Auto-send = auto). Saved in Hub_Config FOLLOWUP_MANUAL_CFG / FOLLOWUP_AUTO_CFG (JSON), through /hub-settings-save.
    Hub_Read_API (Build_Queue) decides who is due; Auto_Plan sends the auto ones; the prompt per follow-up is EMAIL_PROMPT.<PERSON>.<CHANNEL>.FU<n> (Settings > Email > Prompts). ---------- */
 const FU_N = 6; /* follow-ups are emails 2 to 7: the first email counts as number 1, so 7 emails in total. Key FU<n> = email n+1. */
-const FUC = { loaded:false, busy:false, err:null, cfg:{ manual:null, auto:null }, draft:{ manual:null, auto:null }, legacy:{ max:7, autoMax:1, gap:5, gaps:[], fuAuto:false }, msg:null };
+const FUC = { loaded:false, busy:false, err:null, cfg:{ manual:null, auto:null }, draft:{ manual:null, auto:null }, legacy:{ max:7, autoMax:1, gap:5, gaps:[], fuAuto:false }, share:null, msg:null };
 function fuDefaults(kind){
   const L = FUC.legacy, o = {};
   for(let i = 1; i <= FU_N; i++){ const base = i < L.max; o[i] = { on: kind === 'manual' ? base : (base && L.fuAuto && i < L.autoMax), days: L.gaps[i - 1] || L.gap || 5 }; }
@@ -4320,16 +4320,17 @@ async function fuLoad(){
     const v = d.values || {}, num = (x, f) => { const n = Number(x); return isFinite(n) && x !== '' && x != null ? n : f; };
     FUC.legacy = { max: num(v.MAX_EMAILS, 7), autoMax: num(v.AUTO_MAX_EMAIL_NO, 1), gap: num(v.FOLLOWUP_GAP_DAYS, 5), gaps: String(v.FOLLOWUP_GAPS || '').split(/[,;\s]+/).map(Number).filter(x => isFinite(x) && x > 0), fuAuto: /^(true|1|yes)$/i.test(String(v.FOLLOWUP_AUTO || '')) };
     FUC.cfg.manual = fuParse(v.FOLLOWUP_MANUAL_CFG); FUC.cfg.auto = fuParse(v.FOLLOWUP_AUTO_CFG);
+    FUC.share = { row:(d.schema || []).find(r => r.k === 'FOLLOWUP_SHARE') || null, saved:String(v.FOLLOWUP_SHARE == null ? '' : v.FOLLOWUP_SHARE) }; FUC.share.draft = FUC.share.saved;
     FUC.draft.manual = fuCopy(FUC.cfg.manual || fuDefaults('manual')); FUC.draft.auto = fuCopy(FUC.cfg.auto || fuDefaults('auto'));
     FUC.loaded = true; FUC.err = null;
   } catch(e){ FUC.err = e.message || String(e); FUC.loaded = false; }
   FUC.busy = false; fuRender();
 }
 function fuChain(c){ let n = 0; for(let i = 1; i <= FU_N; i++){ if(c[i].on) n++; else break; } return n; }
-function fuDirty(kind){ const a = FUC.draft[kind], b = FUC.cfg[kind]; if(!a) return false; if(!b) return true; if(b.extra) return true; for(let i = 1; i <= FU_N; i++){ if(a[i].on !== b[i].on || a[i].days !== b[i].days) return true; } return false; }
+function fuDirty(kind){ const a = FUC.draft[kind], b = FUC.cfg[kind]; if(!a) return false; if(kind === 'auto' && FUC.share && FUC.share.draft !== FUC.share.saved) return true; if(!b) return true; if(b.extra) return true; for(let i = 1; i <= FU_N; i++){ if(a[i].on !== b[i].on || a[i].days !== b[i].days) return true; } return false; }
 function fuToggle(kind, i, on){ FUC.draft[kind][i].on = !!on; FUC.msg = null; fuRender(); }
 function fuDays(kind, i, v){ const n = Math.round(Number(v)); FUC.draft[kind][i].days = isFinite(n) ? Math.min(90, Math.max(1, n)) : 5; FUC.msg = null; fuRender(); }
-function fuReset(kind){ FUC.draft[kind] = fuCopy(FUC.cfg[kind] || fuDefaults(kind)); FUC.msg = null; fuRender(); }
+function fuReset(kind){ FUC.draft[kind] = fuCopy(FUC.cfg[kind] || fuDefaults(kind)); if(kind === 'auto' && FUC.share) FUC.share.draft = FUC.share.saved; FUC.msg = null; fuRender(); }
 async function fuSave(kind){
   if(FUC.busy) return;
   const m = FUC.draft.manual, a = FUC.draft.auto, nm = fuChain(m), na = fuChain(a);
@@ -4338,8 +4339,9 @@ async function fuSave(kind){
   }
   const ser = c => { const o = {}; for(let i = 1; i <= FU_N; i++) o[String(i)] = { on: !!c[i].on, days: c[i].days }; return JSON.stringify(o); };
   const changes = { FOLLOWUP_MANUAL_CFG: ser(m), FOLLOWUP_AUTO_CFG: ser(a), MAX_EMAILS: String(1 + Math.max(nm, na)), AUTO_MAX_EMAIL_NO: String(1 + na), FOLLOWUP_AUTO: na > 0 ? 'TRUE' : 'FALSE' };
+  if(kind === 'auto' && FUC.share && FUC.share.row && FUC.share.draft !== FUC.share.saved) changes.FOLLOWUP_SHARE = FUC.share.draft;
   FUC.busy = true; FUC.msg = { c:'blue', t:'Saving…' }; fuRender();
-  try { await setPost({ action:'set', changes, note:'Follow-ups 2 to 7 (' + (kind === 'auto' ? 'Auto-send' : 'To contact') + ' tab)' }); FUC.cfg.manual = fuCopy(m); FUC.cfg.auto = fuCopy(a); FUC.msg = { c:'green', t:'Saved. The next queue refresh and the next Auto-send run use it.' }; showToast('Saved'); }
+  try { await setPost({ action:'set', changes, note:'Follow-ups 1 to 6 (' + (kind === 'auto' ? 'Auto-send' : 'To contact') + ' tab)' }); FUC.cfg.manual = fuCopy(m); FUC.cfg.auto = fuCopy(a); if(changes.FOLLOWUP_SHARE !== undefined) FUC.share.saved = changes.FOLLOWUP_SHARE; FUC.msg = { c:'green', t:'Saved. The next queue refresh and the next Auto-send run use it.' }; showToast('Saved'); }
   catch(e){ const er = e.errors || {}; FUC.msg = { c:'red', t:'Not saved: ' + (Object.values(er)[0] || e.message || e) }; }
   FUC.busy = false; fuRender();
 }
@@ -4355,15 +4357,16 @@ function fuRender(){
   for(let i = 1; i <= FU_N; i++){
     const r = c[i], dim = stopped; if(!r.on) stopped = true;
     rows += '<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--border);' + (dim ? 'opacity:.45;' : '') + '">' +
-      '<label style="display:flex;align-items:center;gap:8px;min-width:150px;font-weight:600;cursor:pointer"><input type="checkbox" ' + (r.on ? 'checked ' : '') + 'onchange="fuToggle(\'' + kind + '\',' + i + ',this.checked)"> Follow-up ' + (i + 1) + '</label>' +
-      '<span style="font-size:13px;color:var(--ink-soft)">send</span><input type="number" min="1" max="90" value="' + r.days + '" ' + (r.on ? '' : 'disabled ') + 'onchange="fuDays(\'' + kind + '\',' + i + ',this.value)" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"><span style="font-size:13px;color:var(--ink-soft)">days after ' + (i === 1 ? 'the first email' : 'follow-up ' + i) + (dim ? ' · will not run, an earlier one is off' : '') + '</span></div>';
+      '<label style="display:flex;align-items:center;gap:8px;min-width:210px;font-weight:600;cursor:pointer"><input type="checkbox" ' + (r.on ? 'checked ' : '') + 'onchange="fuToggle(\'' + kind + '\',' + i + ',this.checked)"> Follow-up ' + i + ' <span style="font-weight:400;color:var(--ink-faint)">(email ' + (i + 1) + ')</span></label>' +
+      '<span style="font-size:13px;color:var(--ink-soft)">send</span><input type="number" min="1" max="90" value="' + r.days + '" ' + (r.on ? '' : 'disabled ') + 'onchange="fuDays(\'' + kind + '\',' + i + ',this.value)" style="width:70px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"><span style="font-size:13px;color:var(--ink-soft)">days after ' + (i === 1 ? 'the first email' : 'follow-up ' + (i - 1)) + (dim ? ' · will not run, an earlier one is off' : '') + '</span></div>';
   }
-  const head = n ? 'Follow-ups 2 to ' + (n + 1) + ' are on' : 'All follow-ups are off';
+  const head = n ? (n === 1 ? 'Follow-up 1 is on' : 'Follow-ups 1 to ' + n + ' are on') : 'All follow-ups are off';
+  const sh = FUC.share, shareRow = (kind === 'auto' && sh && sh.row) ? '<div style="padding:10px 0;border-top:1px solid var(--border)"><div style="display:flex;align-items:center;gap:12px"><b style="min-width:210px">' + escH(sh.row.label || 'Share of the daily quota for follow-ups') + '</b><input type="text" value="' + escH(sh.draft) + '" onchange="FUC.share.draft=this.value.trim();FUC.msg=null;fuRender()" style="width:90px;padding:6px 8px;border:1px solid var(--border);border-radius:8px"></div>' + (sh.row.help ? '<div class="sf-h" style="margin-top:4px">' + escH(sh.row.help) + '</div>' : '') + '</div>' : '';
   box.innerHTML = '<div class="x-panel" style="margin-bottom:12px"><details' + (dirty || !saved ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700">' + title + ' <span class="x-pill ' + (n ? 'green' : 'grey') + '" style="margin-left:8px">' + head + '</span>' + (saved ? '' : ' <span class="x-pill amber">not saved yet</span>') + (dirty ? ' <span class="x-pill amber">unsaved changes</span>' : '') + '</summary>' +
     '<div class="x-sub" style="margin:8px 0">' + sub + '</div>' +
     ((FUC.cfg[kind] && FUC.cfg[kind].extra) ? '<div class="x-note amber">An old follow-up 8 (email 8) is still switched on in the saved setup. The most is 7 emails per lead. Press Save to remove it.</div>' : '') +
     (saved ? '' : '<div class="x-note amber">Nothing saved here yet, so the old rule still applies (up to ' + FUC.legacy.max + ' emails per lead). Press Save to switch to this setup.</div>') +
-    rows +
+    rows + shareRow +
     '<div class="x-note blue" style="margin-top:10px">Each follow-up is written from its own prompt for that person and channel (Settings, Email, Prompts, pick the email in the sequence). If a prompt is empty, that follow-up is held and nothing is sent. Turn a follow-up on after its prompts are filled. If you turn one off, the ones after it stop too.</div>' +
     (FUC.msg ? '<div class="x-note ' + FUC.msg.c + '" style="margin-top:8px">' + escH(FUC.msg.t) + '</div>' : '') +
     '<div style="display:flex;gap:8px;margin-top:10px"><button class="x-btn p" onclick="fuSave(\'' + kind + '\')"' + (FUC.busy || (!dirty && saved) ? ' disabled' : '') + '>Save</button><button class="x-btn" onclick="fuReset(\'' + kind + '\')"' + (dirty ? '' : ' disabled') + '>Discard changes</button></div></details></div>';
@@ -4685,7 +4688,7 @@ function auRender(){
       (K.limit > 0 && K.perDay > K.limit ? '<div class="x-note amber" style="margin:12px 0 0"><b>Daily send limit is ' + K.limit + '.</b> The auto plan (' + K.perDay + ') is higher, so the rest waits until the next day. Manual sends count against the same limit.</div>' : '') + '</div>';
     h += auStatus(K);
     { const b = auBand(), adm = R.role === 'admin';
-      h += '<div class="x-panel" style="padding:12px 18px;margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><div style="font-size:13px;flex:1;min-width:260px;line-height:1.5"><b>Fit range sent automatically (same for everyone): ' + b.min + ' to ' + b.max + '.</b><br><span style="color:var(--ink-faint)">Leads above ' + b.max + ' wait in the Outreach Hub for someone to review and send by hand.</span></div>' +
+      h += '<div class="x-panel" style="padding:12px 18px;margin-bottom:12px"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><div style="font-size:13px;flex:1;min-width:260px;line-height:1.5"><b>Fit range sent automatically (same for everyone): ' + b.min + ' to ' + b.max + '.</b><br><span style="color:var(--ink-faint)">Leads above ' + b.max + ' wait in the Outreach Hub for someone to review and send by hand. The lowest Fit is the general minimum Fit (Settings, Pipeline, Fit bands).</span></div>' +
         (adm ? '<label class="au-f" style="margin:0">Highest Fit<input type="number" id="auBandMax" min="' + b.min + '" max="100" value="' + b.max + '" style="width:90px"></label><button class="x-btn p" onclick="auBandSave()">Save</button>' : '<span style="font-size:12px;color:var(--ink-faint)">Only the admin can change this.</span>') + '</div></div>'; }
     h += K.people.map(p => auCard(p, K)).join('');
     h += '<div style="font-size:12px;color:var(--ink-faint);margin:0 2px 12px">This list holds leads with a Fit below ' + escH((AU.q && AU.q.fit_min) || 50) + '. Leads at or above that are in To contact. ' + (K.hasMode ? '' : 'Sent and waiting counts stay at 0 until n8n patch 2 (Build_Sent) is applied.') + '</div>';
@@ -6533,7 +6536,7 @@ function faRender(){
 }
 function faInit(){ if(!FA.data && !FA.busy){ faLoad(); } else faRender(); }
 
-const SET_TABS = [['flow','Pipeline (step by step)'],['sub','Sub-channels'],['senders','Senders'],['models','AI models'],['status','Connections'],['hist','Change history']];
+const SET_TABS = [['flow','Pipeline (step by step)'],['channels','Channels'],['senders','Senders'],['models','AI models'],['status','Connections'],['hist','Change history']];
 function setTok(){ return lsGet('oright_admin_token') || ''; }
 async function setLoad(){
   const t = setTok(); const box = $x('setV11'); if(!box) return;
@@ -6589,7 +6592,7 @@ async function setSave(){
 function setGroupHtml(groups){
   const S = SET.data.schema || [], G = SET.data.groups || {}; let h = '';
   groups.forEach(g => {
-    const rows = S.filter(r => r.group === g && r.k !== 'AUTO_DAILY_PER_PERSON'); if(!rows.length) return;   /* the daily number per person lives only in the Auto-send tab */
+    const rows = S.filter(r => r.group === g && !SET_MOVED[r.k]); if(!rows.length) return;   /* the daily number per person lives only in the Auto-send tab */
     const adv = g === 'adv';
     h += '<div class="x-panel" style="margin-bottom:14px">' + (adv ? '<details><summary><h3 style="display:inline">' + escH(G[g]) + '</h3> <span class="x-sub">Used by the scoring workflow. Leave alone unless the scores look wrong.</span></summary>' : '<h3>' + escH(G[g]) + '</h3>' + (SET_INTRO[g] ? '<div class="sf-h" style="margin-bottom:6px">' + escH(SET_INTRO[g]) + '</div>' : '')) + rows.map(r => setField(r)).join('') + (adv ? '</details>' : '') + '</div>';
   });
@@ -6889,6 +6892,89 @@ async function subAdd(){
   const name = (prompt('Name of the new sub-channel (letters, numbers and spaces, e.g. Skin care)', '') || '').trim(); if(!name) return;
   try { const r = await subPost({ action:'create', channel, sub:name, description:'', note:'New sub-channel' }); SUB.sel = name; showToast('Added, switched OFF. Fill in its profile and rubric, then switch it on'); SUB.data = null; await subLoad(); } catch(e){ alert('Not added:\n' + e.message); }
 }
+/* ---------- CHANNELS tab (Settings): brand > channel > sub-channel, everything in one place.
+   Channel profile = SET.data.channels (action 'channel'), channel rubric = SET.data.prompts.rubrics (action 'rubric'),
+   sub-channels = /sub-settings and /sub-settings-save (Sub_Settings_API). ---------- */
+/* old channel rows that were really sub-channels (e.g. "Distributor Hair care", switched off) are hidden: the sub-channel lives under its channel now */
+function chanLegacy(c){
+  const subs = (SUB.data && SUB.data.subchannels) || [], norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return !c.Active && subs.some(x => norm(c.Channel) === norm(String(x.Channel) + String(x.Sub_Channel)));
+}
+function setChPick(ch){ SET.ch = ch; SUB.sel = ''; setDraw(); }
+function rubEditorHtml(cur){
+  return '<div class="sf-d">active version ' + cur.version + ' · ' + cur.text.length + ' characters</div>' +
+    '<textarea class="body-textarea" id="rubText" style="min-height:240px;margin-top:8px">' + escH(cur.text) + '</textarea>' +
+    '<div class="sf-act"><button class="x-btn p" onclick="setRubricSave()">Save as new version</button>' + (cur.versions.length > 1 ? '<select id="rubVer">' + cur.versions.map(v => '<option value="' + v.version + '">v' + v.version + (v.active ? ' (active)' : '') + ' · ' + v.chars + ' chars</option>').join('') + '</select><button class="x-btn" onclick="setRubricRestore()">Restore this version</button>' : '') + '</div>';
+}
+/* rubric of the channel that is open in the Channels tab */
+function setRubricChannelHtml(brand){
+  const C = SET.data.channels || [], R = (SET.data.prompts && SET.data.prompts.rubrics) || {};
+  SET.cb2 = brand; SET.rs = 'ch:' + SET.ch;
+  const cur = R[rubEff()];
+  const h = '<div class="sf-h" style="margin-bottom:10px">The written instructions the AI scorer follows to give the Fit score (0-100) for ' + escH(SET.ch) + '. Each save is a new version, so you can always go back.</div>';
+  if(!cur){
+    const src = R[rubKey('ORIGHT', SET.ch, C)] || R.FIT_RUBRIC;
+    return h + '<div class="x-note amber">There is no rubric for <b>' + escH(SET.ch) + '</b> yet. Leads are scored with the general Fit rubric until you create one.</div>' + (src ? '<button class="x-btn p" onclick="setRubricStart()">Create rubric for ' + escH(SET.ch) + ' (start from a copy)</button>' : '');
+  }
+  return h + rubEditorHtml(cur);
+}
+/* the two texts shared by both brands (Pipeline > Scoring) */
+function setRubricGlobalHtml(){
+  const R = (SET.data.prompts && SET.data.prompts.rubrics) || {};
+  if(SET.rs !== 'ESG_RUBRIC' && SET.rs !== 'SYSTEM') SET.rs = 'ESG_RUBRIC';
+  const pill = (v, label) => '<div class="fu-pill' + (SET.rs === v ? ' active' : '') + '" onclick="SET.rs=\'' + v + '\';setDraw()">' + label + '</div>';
+  const cur = R[SET.rs];
+  return '<div class="sf-h" style="margin-bottom:10px"><b>What it does:</b> texts the AI scorer reads for every lead, whatever the channel. <b>If you change it:</b> leads scored from now on are judged differently. Each save is a new version, so you can always go back.</div>' +
+    '<div class="fu-pill-row" style="margin-bottom:10px">' + pill('ESG_RUBRIC', 'ESG score') + pill('SYSTEM', 'Master instructions') + '</div>' +
+    '<div class="sf-h">' + escH(RUB_HELP[SET.rs] || '') + '</div>' +
+    (cur ? rubEditorHtml(cur) : '<div class="x-note amber">There is no text saved for this yet.</div>');
+}
+async function subAddIn(channel){
+  const name = (prompt('Name of the new sub-channel under ' + channel + ' (letters, numbers and spaces, e.g. Skin care)', '') || '').trim(); if(!name) return;
+  try { await subPost({ action:'create', channel, sub:name, description:'', note:'New sub-channel' }); SUB.sel = name; showToast('Added, switched OFF. Fill in its profile and rubric, then switch it on'); SUB.data = null; await subLoad(); } catch(e){ alert('Not added:\n' + e.message); }
+}
+function chanSubHtml(chName){
+  let h = '<div class="x-panel" style="margin-top:14px"><h3>Sub-channels inside ' + escH(chName) + '</h3>';
+  if(SUB.err) return h + xErrBox('sub-channels', '/sub-settings', SUB.err) + '<button class="x-btn" onclick="SUB.err=null;SUB.data=null;setDraw()">Try again</button></div>';
+  const D = SUB.data; if(!D) return h + '<div class="x-empty">Loading sub-channels...</div></div>';
+  if(!D.authed) return h + '<div class="x-note red">The admin token was not accepted here. Lock and unlock again.</div></div>';
+  const mine = (D.subchannels || []).filter(x => x.Channel === chName);
+  if(!mine.some(x => x.Sub_Channel === SUB.sel)) SUB.sel = mine.length ? mine[0].Sub_Channel : '';
+  const cur = mine.find(x => x.Sub_Channel === SUB.sel);
+  h += '<div class="x-sub">A sub-channel is a line of business inside the channel, for example hair care inside Distributor. Each one has its own profile, its own scoring rubric and its own email wording.</div>' +
+    '<div class="sf-h" style="margin:8px 0 10px"><b>What it does:</b> the classifier tags each lead with the sub-channels it fits (it runs every 30 minutes overnight, 00:00 to 06:00 Taiwan time). The scorer then judges the lead against each one, and the email step uses the wording of the best one. <b>If you change it:</b> the classifier uses the new list on its next run. Leads already tagged keep their tag until they are classified again. The lead&#39;s Fit score is not changed by sub-channels.</div>' +
+    '<div class="fu-pill-row" style="margin-bottom:10px">' + mine.map(x => '<div class="fu-pill' + (x.Sub_Channel === SUB.sel ? ' active' : '') + '" onclick="SUB.sel=\'' + escH(x.Sub_Channel) + '\';setDraw()">' + escH(x.Sub_Channel) + (x.Active ? '' : ' (off)') + '</div>').join('') + '<div class="fu-pill" onclick="subAddIn(\'' + escH(chName) + '\')">+ Add sub-channel</div></div>';
+  if(!cur) return h + '<div class="x-empty">No sub-channels under ' + escH(chName) + ' yet. Leads here are scored and written with the channel text above. Use + Add sub-channel to create one.</div></div>';
+  const suf = subKeySuffix(cur.Sub_Channel), chk = (id, v) => '<input type="checkbox" id="' + id + '" ' + (v ? 'checked' : '') + '>';
+  h += '<div class="sf-d">' + escH(cur.Channel + ' / ' + cur.Sub_Channel) + '</div>' +
+    [['Description', 'Description', 'One line on what this sub-channel is.'], ['Target_Company_Types', 'Target company types', 'The kinds of companies that belong here, one per line starting with "- ". The classifier and the scorer check each lead against this list.'], ['Ideal_Business_Profile', 'Ideal business profile', 'What a perfect lead looks like. The more the lead matches, the higher its sub-channel score.']].map(f => '<label class="sf-lb">' + f[1] + '</label><div class="sf-h">' + f[2] + '</div><textarea class="body-textarea" id="sbf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
+    '<div class="sf-act"><label class="sf-sw">' + chk('sbf_Active', cur.Active) + '<span></span>Sub-channel active</label><label class="sf-sw">' + chk('sbf_Scoring_Enabled', cur.Scoring_Enabled) + '<span></span>Scoring on</label><button class="x-btn p" onclick="subSave()">Save ' + escH(cur.Sub_Channel) + '</button></div>' +
+    '<div class="sf-h">Active: the classifier may tag leads with it. Switch it off to remove a sub-channel: nothing is deleted, so history stays, and leads already tagged keep it. Scoring on: leads tagged with it get a sub-channel score. The name cannot be changed; to rename, add a new one and switch this one off.</div>' +
+    '<label class="sf-lb" style="margin-top:14px">Scoring rubric of ' + escH(cur.Sub_Channel) + '</label><div class="sf-h">How the sub-channel score (0-100) is judged. Each save is a new version. Sheet key: ' + escH(cur.rubric_key) + '.</div>';
+  if(cur.rubric) h += '<div class="sf-d">active version ' + cur.rubric.version + ' · ' + cur.rubric.text.length + ' characters</div><textarea class="body-textarea" id="sbRub" style="min-height:240px;margin-top:8px">' + escH(cur.rubric.text) + '</textarea><div class="sf-act"><button class="x-btn p" onclick="subRubSave()">Save rubric as new version</button></div>';
+  else h += '<div class="x-note amber">There is no rubric for this sub-channel yet, so its leads are scored with the rubric of the channel.</div><textarea class="body-textarea" id="sbRub" style="min-height:160px;margin-top:8px" placeholder="Paste a rubric here"></textarea><div class="sf-act"><button class="x-btn p" onclick="subRubSave()">Create rubric</button></div>';
+  h += '<div class="sf-h" style="margin-top:12px">Email wording for this sub-channel is edited in the email prompts (Settings, Email, Prompts). The key ends with <b>.' + escH(suf) + '</b>, for example EMAIL_PROMPT.WINDA.' + escH(String(cur.Channel).toUpperCase().replace(/[^A-Z0-9]/g, '')) + '.' + escH(suf) + '. Until a prompt with that key exists, its leads use the channel prompt.</div></div>';
+  return h;
+}
+function setTabChannels(){
+  if(!SUB.data && !SUB.err && !SUB.busy) subLoad();
+  const C = (SET.data.channels || []).filter(c => !chanLegacy(c)), brand = SET.cb || 'ORIGHT', bname = brand === 'PRO' ? "O'right PRO" : "O'right";
+  const mine = C.filter(c => c.Brand === brand);
+  if(mine.length && !mine.some(c => c.Channel === SET.ch)) SET.ch = mine[0].Channel;
+  const cur = mine.find(c => c.Channel === SET.ch);
+  let h = setWarnHtml() + '<div class="x-panel"><h3>Channels</h3><div class="x-sub">Who a lead is and how it is judged, in one place: pick the brand, then the channel. The channel has a profile and a scoring rubric. Inside a channel, sub-channels (O&#39;right only) have their own profile, rubric and email wording.</div>' +
+    '<div class="sf-h" style="margin:8px 0 10px"><b>What it does:</b> the AI reads these texts to judge how well a lead fits a channel and to pick the email wording. <b>If you change it:</b> leads scored from now on get different Fit scores. Old scores stay.</div>' +
+    setBrandSwitch(brand, 'setChBrand') +
+    '<div class="fu-pill-row" style="margin-bottom:10px">' + mine.map(c => '<div class="fu-pill' + (c.Channel === SET.ch ? ' active' : '') + '" onclick="setChPick(\'' + escH(c.Channel) + '\')">' + escH(c.Channel) + (c.Active ? '' : ' (off)') + '</div>').join('') + '<div class="fu-pill" onclick="setChannelAdd()">+ Add channel</div></div>';
+  if(!cur) return h + '<div class="x-empty">' + escH(bname) + ' has no channels yet. Use + Add channel.</div></div>';
+  h += '<div class="sf-d">' + escH(bname + ' / ' + cur.Channel) + '</div>' +
+    [['Description', 'Description', 'One line on what this channel is.'], ['Target_Company_Types', 'Target company types', 'The kinds of companies that belong here. The scorer checks each lead against this list.'], ['Ideal_Business_Profile', 'Ideal business profile', 'What a perfect lead looks like. The more the lead matches, the higher the Fit.']].map(f => '<label class="sf-lb">' + f[1] + '</label><div class="sf-h">' + f[2] + '</div><textarea class="body-textarea" id="chf_' + f[0] + '" style="min-height:90px">' + escH(cur[f[0]]) + '</textarea>').join('') +
+    '<div class="sf-act"><label class="sf-sw"><input type="checkbox" id="chf_Active" ' + (cur.Active ? 'checked' : '') + '><span></span>Channel active</label><label class="sf-sw"><input type="checkbox" id="chf_Scoring_Enabled" ' + (cur.Scoring_Enabled ? 'checked' : '') + '><span></span>Scoring on</label><button class="x-btn p" onclick="setChannelSave()">Save ' + escH(cur.Channel) + '</button></div>' +
+    '<div class="sf-h">Channel active: the channel is used at all. Scoring on: leads in this channel get a Fit score.</div></div>';
+  h += '<div class="x-panel" style="margin-top:14px"><h3>Scoring rubric of ' + escH(cur.Channel) + '</h3>' + setRubricChannelHtml(brand) + '</div>';
+  h += brand === 'PRO' ? '<div class="x-note blue" style="margin-top:14px">O&#39;right PRO channels have no sub-channels.</div>' : chanSubHtml(cur.Channel);
+  return h;
+}
 /* ----- tab: prompts (Prompt Manager) ----- */
 const PK_NAMES = { EMAIL_PROMPT:'Main email prompt', BRAND_ORIGHT:"Brand voice: O'right", BRAND_PRO:"Brand voice: O'right PRO", VERIFIED_FACTS:"Verified facts: O'right", VERIFIED_FACTS_PRO:"Verified facts: O'right PRO", OFFER:"Offer: O'right", OFFER_PRO:"Offer: O'right PRO" };
 const PK_HELP = { EMAIL_PROMPT:'The base instructions every email follows. Brand and language layers are added on top.', BRAND_ORIGHT:"Added when the lead's brand is O'right.", BRAND_PRO:"Added when the lead's brand is O'right PRO.", VERIFIED_FACTS:"The only facts the writer may state about O'right. Anything not here is flagged.", VERIFIED_FACTS_PRO:"The only facts the writer may state about O'right PRO. Take them from the PRO green book, do not guess.", OFFER:"What O'right offers a first-time partner.", OFFER_PRO:"What O'right PRO offers a first-time partner." };
@@ -7022,6 +7108,8 @@ function setTabHist(){
 async function setRevert(id){ if(!confirm('Undo this change? The old value is put back and the undo is logged.')) return; try { const r = await setPost({ action:'revert', log_id:id }); showToast('Undone'); if((r.warnings || []).length) alert(r.warnings.join('\n')); await setLoad(); } catch(e){ alert('Could not undo:\n' + e.message); } }
 /* ----- tab: Pipeline flow (step by step, in the order a lead travels) ----- */
 const FLOW_LABEL = { AUTO_FIT_MIN:'Auto-send starts at Fit', AUTO_FIT_MAX:'Auto-send stops at Fit (above this = manual review)', FIT_MIN:'Minimum Fit to be sent at all' };
+/* these live only in the Outreach Hub, Auto-send tab (switch, Fit range, emails per person, follow-ups) */
+const SET_MOVED = { AUTO_SEND_ENABLED:1, AUTO_FIT_MIN:1, AUTO_FIT_MAX:1, AUTO_DAILY_PER_PERSON:1, FOLLOWUP_GAP_DAYS:1 };
 const FLOW_KEYS = {
   gate:['AUTO_SWITCH','HOLD_UNCLEAR'],
   ready:['ANYMAIL_MIN_FIT'],
@@ -7071,7 +7159,7 @@ function flowScoreAdv(){
 function emailSection(){
   return '<div class="fl-h" style="border-top:0;margin-top:0">Length, subject and brand</div>' + flowRows(FLOW_KEYS.write) +
     '<div class="fl-h">Language and default brand</div>' + setMapHtml() +
-    '<div class="fl-h">Follow-up emails</div>' + flowRows(FLOW_KEYS.follow);
+    '<div class="fl-h">Follow-up emails</div><div class="sf-h">Follow-ups are switched on and timed in the Outreach Hub: the <b>Auto-send</b> tab for automatic ones, the <b>To contact</b> tab for manual ones. Their wording is in the prompts below.</div>';
 }
 /* everything about the email itself lives in the Email tab: these settings on top, then the prompts and the facts below */
 function emDraw(){
@@ -7085,14 +7173,14 @@ function emDraw(){
 }
 function setTabFlow(){
   const S = SET.data.schema || [], used = {}; Object.keys(FLOW_KEYS).forEach(g => FLOW_KEYS[g].forEach(k => { used[k] = 1; }));
-  const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
+  const send = S.filter(r => (r.group === 'send' || r.group === 'draft') && !used[r.k] && !SET_MOVED[r.k] && !/^BLOCK_/.test(r.k)).map(r => r.k);
   const dash = S.filter(r => r.group === 'dash').map(r => r.k);
   let h = setWarnHtml() + '<div class="x-note blue">A lead goes through these steps in this order. Open a step to change its rules.</div>';
   h += flowStep(1, 'Channel gate: who we skip', 'Blocklists, then the channel check', flowBlocklist() + '<div class="fl-h">Channel check</div>' + flowRows(FLOW_KEYS.gate) + '<div class="fl-h">O\'right PRO distributor check (who counts as a real distributor)</div><div class="sf-h" style="margin-bottom:6px">The checker runs every 30 minutes on PRO candidates. These rules apply from its next run. It always needs a quote and a source link; the rules below only change how strict it is.</div>' + flowRows(FLOW_KEYS.progate) + '<div class="fl-h">Anymail threshold</div><div class="sf-h" style="margin-bottom:6px">The free contact finder runs for every lead that has a website. Paid Anymail runs only for leads at or above the Fit score below. A lead only reaches the Outreach Hub as a first email after enrichment, the contact finder and Anymail have finished, so a better email cannot turn up after we already wrote.</div>' + flowRows(FLOW_KEYS.ready) + '<div class="fl-h">Channel profiles (what each channel is)</div>' + setChannelsHtml());
-  h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Scoring rubrics</div>' + setRubricHtml() + flowScoreAdv());
+  h += flowStep(2, 'Scoring', 'AI gives each lead a Fit score using the rubric of its channel', flowRows(FLOW_KEYS.score) + '<div class="fl-h">Rubric of each channel</div><div class="sf-h" style="margin-bottom:6px">The Fit rubric of each channel is edited together with the channel profile and its sub-channels, in the Channels tab.</div><div class="sf-act"><button class="x-btn p" onclick="setTab(\'channels\')">Open Channels</button></div><div class="fl-h">Shared scoring texts</div>' + setRubricGlobalHtml() + flowScoreAdv());
   h += flowStep(3, 'Fit bands', 'Which scores are not sent, auto-sent, or reviewed by a person', flowFitBand() + flowRows(FLOW_KEYS.fit));
   h += flowStep(4, 'Email', 'Length, language, follow-ups and prompts now live in the Email tab', '<div class="sf-act"><button class="x-btn p" onclick="showSetTab(\'prompts\')">Open Email</button></div>', false);
-  h += flowStep(5, 'Send', 'Safety, speed and automatic first emails', flowRows(send), false);
+  h += flowStep(5, 'Send', 'Safety and speed of sending', '<div class="x-note blue">Auto-send itself (on/off, Fit range, emails per person per day, follow-ups) is set only in the Outreach Hub, Auto-send tab.</div>' + flowRows(send), false);
   if(dash.length) h += flowStep(6, 'Dashboard warnings', 'Only changes labels on the dashboard', flowRows(dash), false);
   return h + setSaveBar();
 }
@@ -7109,7 +7197,7 @@ function setDraw(){
     return;
   }
   box.innerHTML = '<div class="set-top"><div class="x-tabs">' + SET_TABS.map(t => '<div class="x-tab' + (SET.tab === t[0] ? ' on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</div>').join('') + '</div><button class="x-btn" onclick="setLock()">Lock</button></div>' +
-    ({ flow:setTabFlow, sub:setTabSub, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, models:setTabModels, hist:setTabHist }[SET.tab])();
+    ({ flow:setTabFlow, channels:setTabChannels, sub:setTabChannels, send:setTabSend, score:setTabScore, senders:setTabSenders, prompts:setTabPrompts, status:setTabStatus, models:setTabModels, hist:setTabHist }[SET.tab])();
   setBarDraw(); setGrow(box);
 }
 
